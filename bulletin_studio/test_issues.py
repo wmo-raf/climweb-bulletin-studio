@@ -302,6 +302,19 @@ class NavigationTests(IssueTestCase):
         self.assertIsNone(self.read(issue["id"])["template"])
         self.assertIsNone(self.listed()[issue["id"]]["template"])
 
+    def test_a_page_shows_the_image_of_its_product(self):
+        # the product's introduction image, its thumbnail in ClimWeb's product menu
+        pk = self.template["id"]
+        self.assertIsNone(self.template["productImage"], "a product without image")
+        image = get_image_model().objects.create(
+            title="Rain", file=SimpleUploadedFile("rain.png", PNG, content_type="image/png"))
+        ProductPage.objects.filter(pk=self.template["parent"]).update(introduction_image=image)
+        thumb = self.read(pk)["productImage"]
+        self.assertRegex(thumb, r"^/media/images/rain[^/]*\.fill-96x96\.png$")
+        issue = self.new_issue({"date": "2026-10-05"}).json()
+        self.assertEqual(self.listed()[pk]["productImage"], thumb)
+        self.assertEqual(self.listed()[issue["id"]]["productImage"], thumb, "its issues share it")
+
     def test_when_an_issue_was_prepared_and_published(self):
         BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6))
         [draft] = create_drafts(timezone.make_aware(datetime(2026, 10, 5, 6)))

@@ -48,6 +48,9 @@ FLASH_COLLECTION = "Media flashes"
 # The organisation's logo and flag, at the head of the printed bulletin: some 15 mm
 # high at most, so 240 px keeps them sharp on paper (renditions never upscale).
 LETTERHEAD_RENDITION = "height-240"
+# A product's image (its introduction image, the thumbnail ClimWeb's product menu shows),
+# beside its templates in the studio, in a disc up to 48 px wide.
+PRODUCT_RENDITION = "fill-96x96"
 
 # Point this at a running `npm run dev` (e.g. http://localhost:5180) to serve the
 # frontend from Vite with HMR instead of the bundle vendored under static/.
@@ -97,18 +100,18 @@ def _letterhead(request):
     except Exception:  # no Site for this host: a plain PDF, but the studio opens
         return {}
     return {
-        "logo": _letterhead_image(organisation.logo),
-        "flag": _letterhead_image(organisation.country_flag),
+        "logo": _rendition_url(organisation.logo, LETTERHEAD_RENDITION),
+        "flag": _rendition_url(organisation.country_flag, LETTERHEAD_RENDITION),
         # the navbar's text beside the logo, else the organisation's name (ClimWeb
         # before 1.2.1 has no logo_append)
         "text": getattr(organisation, "logo_append", None) or organisation.name,
     }
 
 
-def _letterhead_image(image):
+def _rendition_url(image, spec):
     # a file gone from disk must not keep the studio from opening
     try:
-        return image.get_rendition(LETTERHEAD_RENDITION).url if image else None
+        return image.get_rendition(spec).url if image else None
     except Exception:
         return None
 
@@ -143,6 +146,13 @@ class _Related:
         self.parents = {parent.path: parent} if parent else {}
         paths = {p.path[:-Page.steplen] for p in pages} - self.parents.keys()
         self.parents.update((p.path, p) for p in Page.objects.filter(path__in=paths))
+        # what tells templates apart in the studio, where their kind alone did not: the
+        # image of their product. Its renditions prefetched, one query for all products.
+        self.product_images = {
+            product.pk: _rendition_url(product.introduction_image, PRODUCT_RENDITION)
+            for product in ProductPage.objects
+            .filter(pk__in=[p.pk for p in self.parents.values()], introduction_image__isnull=False)
+            .select_related("introduction_image").prefetch_related("introduction_image__renditions")}
 
         # An issue's template is in the list already when the list is the studio's: all of them.
         templates = [p for p in pages if p.is_template]
@@ -203,6 +213,8 @@ def _meta(page, parent=None, request=None, related=None):
         "issueCount": related.issue_counts.get(page.pk, 0),
         "parent": parent.pk,
         "parentTitle": parent.title,
+        # null when the product has none
+        "productImage": related.product_images.get(parent.pk),
         "blockCount": page.block_count,
         "updatedAt": _ms(page.latest_revision_created_at or page.last_published_at),
         "publishedAt": _ms(page.last_published_at),

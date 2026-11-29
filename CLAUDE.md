@@ -100,6 +100,11 @@ it — `template`, `publishedAt`, `preparedAt`, `issueCount`, `nextDraft` per pa
 in a constant number of queries (`views._Related`): the archive grows by an issue a day per
 daily template.
 
+A template is recognised by its product's image (`productImage`): the product page's
+`introduction_image`, the thumbnail ClimWeb's product menu shows, as a square rendition. The
+studio puts it in the round tile in place of the icon of its kind (`KindTile`, templates
+list and page); a product without image keeps the icon.
+
 The Python side is deliberately thin: a menu entry, one model, one public template, nine
 JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
 
