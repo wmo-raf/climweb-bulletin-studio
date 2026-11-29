@@ -105,6 +105,14 @@ A template is recognised by its product's image (`productImage`): the product pa
 studio puts it in the round tile in place of the icon of its kind (`KindTile`, templates
 list and page); a product without image keeps the icon.
 
+Left of that tile, on every row of the studio, the page's sector (`service`, `ServiceIcon`):
+its product page's primary service, a "Service area" of ClimWeb's snippets
+(`ServiceCategory`), more general than the product. Its icon is only a name, of an icon
+registered with Wagtail (the OCHA humanitarian ones included: `agriculture`, `heavy-rain`,
+`heatwave`…), which the JS draws from the admin's own sprite (`<use href="#icon-…">`), loaded
+in every admin page already. A name matching no icon of the sprite (`views._admin_icons`)
+comes as null, and the studio shows the sector's initial.
+
 The Python side is deliberately thin: a menu entry, one model, one public template, nine
 JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
 

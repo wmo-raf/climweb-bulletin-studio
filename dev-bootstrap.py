@@ -52,7 +52,7 @@ if index is None:
     print("ProductIndexPage created")
 
 if not ProductPage.objects.exists():
-    service, _ = ServiceCategory.objects.get_or_create(name="Agriculture", defaults={"icon": "leaf"})
+    service, _ = ServiceCategory.objects.get_or_create(name="Agriculture", defaults={"icon": "agriculture"})
     product, _ = Product.objects.get_or_create(name="Agromet bulletin")
     index.add_child(instance=ProductPage(
         title="Agromet bulletin",

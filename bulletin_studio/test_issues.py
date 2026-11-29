@@ -315,6 +315,18 @@ class NavigationTests(IssueTestCase):
         self.assertEqual(self.listed()[pk]["productImage"], thumb)
         self.assertEqual(self.listed()[issue["id"]]["productImage"], thumb, "its issues share it")
 
+    def test_a_page_names_the_sector_of_its_product(self):
+        # the product's primary service, a "Service area" of ClimWeb's snippets
+        pk = self.template["id"]
+        issue = self.new_issue({"date": "2026-10-05"}).json()
+        self.assertEqual(self.template["service"], {"name": "Bulletins", "icon": None}, "no icon")
+        service = ProductPage.objects.get(pk=self.template["parent"]).service
+        for icon, shown in (("cog", "cog"), ("no-such-icon", None)):
+            service.icon = icon
+            service.save()
+            self.assertEqual(self.read(pk)["service"], {"name": "Bulletins", "icon": shown}, icon)
+            self.assertEqual(self.listed()[issue["id"]]["service"]["icon"], shown, "its issues share it")
+
     def test_when_an_issue_was_prepared_and_published(self):
         BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6))
         [draft] = create_drafts(timezone.make_aware(datetime(2026, 10, 5, 6)))

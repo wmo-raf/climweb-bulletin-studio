@@ -10,7 +10,9 @@ public page keeps serving the last published `html` while an issue is reworked.
 """
 import json
 import os
+import re
 from datetime import date, datetime, time
+from functools import lru_cache
 
 import nh3
 from django.apps import apps
@@ -108,6 +110,25 @@ def _letterhead(request):
     }
 
 
+@lru_cache(maxsize=None)
+def _admin_icons():
+    """The icons of the admin's sprite, which the studio draws a service's icon from
+    (`#icon-<name>`): every icon registered with Wagtail, ClimWeb's humanitarian ones
+    included. None if this Wagtail does not say."""
+    try:
+        from wagtail.admin.icons import get_icons  # the sprite's markup, built once too
+    except ImportError:
+        return None
+    return frozenset(re.findall(r'id="icon-([^"]+)"', get_icons()))
+
+
+def _admin_icon_exists(name):
+    # a service's icon is a name typed or picked in the admin: one that matches no icon
+    # of the sprite would draw nothing
+    icons = _admin_icons()
+    return bool(name) and (icons is None or name in icons)
+
+
 def _rendition_url(image, spec):
     # a file gone from disk must not keep the studio from opening
     try:
@@ -146,13 +167,18 @@ class _Related:
         self.parents = {parent.path: parent} if parent else {}
         paths = {p.path[:-Page.steplen] for p in pages} - self.parents.keys()
         self.parents.update((p.path, p) for p in Page.objects.filter(path__in=paths))
-        # what tells templates apart in the studio, where their kind alone did not: the
-        # image of their product. Its renditions prefetched, one query for all products.
-        self.product_images = {
-            product.pk: _rendition_url(product.introduction_image, PRODUCT_RENDITION)
-            for product in ProductPage.objects
-            .filter(pk__in=[p.pk for p in self.parents.values()], introduction_image__isnull=False)
-            .select_related("introduction_image").prefetch_related("introduction_image__renditions")}
+        # What tells pages apart in the studio, where their kind alone did not: the sector
+        # of their product (its primary service, a "Service area") and the product's
+        # image. One query for all products, and one for the images' renditions.
+        products = (ProductPage.objects.filter(pk__in=[p.pk for p in self.parents.values()])
+                    .select_related("service", "introduction_image")
+                    .prefetch_related("introduction_image__renditions"))
+        self.product_images, self.services = {}, {}
+        for product in products:
+            self.product_images[product.pk] = _rendition_url(product.introduction_image, PRODUCT_RENDITION)
+            self.services[product.pk] = {
+                "name": product.service.name,
+                "icon": product.service.icon if _admin_icon_exists(product.service.icon) else None}
 
         # An issue's template is in the list already when the list is the studio's: all of them.
         templates = [p for p in pages if p.is_template]
@@ -215,6 +241,8 @@ def _meta(page, parent=None, request=None, related=None):
         "parentTitle": parent.title,
         # null when the product has none
         "productImage": related.product_images.get(parent.pk),
+        # the product's sector; its icon null when the admin has no icon of that name
+        "service": related.services.get(parent.pk),
         "blockCount": page.block_count,
         "updatedAt": _ms(page.latest_revision_created_at or page.last_published_at),
         "publishedAt": _ms(page.last_published_at),
