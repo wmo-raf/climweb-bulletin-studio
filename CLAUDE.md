@@ -119,14 +119,55 @@ JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app
 - `doc` — the editor's JSON, stored opaquely (no Python mirror to keep in sync)
 - `html` — what the editor rendered from it, and the **only** content the public page
   serves. Under it, ClimWeb's share buttons (`{% share_buttons %}`, as on its news): the
-  networks are its `ONLINE_SHARE_CONFIG` setting, not the admin. The office's own
-  accounts (Settings > Organisation) are in ClimWeb's footer. Neither is in the PDF.
+  networks are its `ONLINE_SHARE_CONFIG` setting, not the admin; not in the PDF. The
+  office's own accounts (Settings > Organisation) are in ClimWeb's footer, and at the
+  end of the PDF (below).
 
 The PDF is the browser printing the studio. Above the bulletin it prints the identity
 ClimWeb's navbar shows, from Settings > Organisation (`views._letterhead`): logo,
-`logo_append` text (else the organisation's name) and country flag, and so does the
-"PDF" preview. Never in `doc` or `html`: the public page has the navbar already, and a
-change in the settings reaches every PDF printed after it.
+`logo_append` text (else the organisation's name) and country flag. At the bottom of its
+last page, a footer band in the colour of the bulletin's header (white text on a dark
+one, the header's rule): the organisation's name, and under "Contact" one below the other
+the site (the admin's own host, as a flash's foot) and the office's accounts ClimWeb's
+footer lists (`social_media_accounts`), each icon beside its address written out
+(`links.shortUrl`, facebook.com/…): on paper an icon leads nowhere; in the PDF they are
+links. The "PDF" preview shows both, the footer right after the last block. Never in
+`doc` or `html`: the public page has the navbar and the footer already, and a change in
+the settings reaches every PDF printed after it.
+
+Printing cannot put an element at the bottom of the last page only (a fixed one repeats
+on every page), so `print.ts` measures on `beforeprint` (the PDF button and Ctrl+P
+both fire it): the print layout on screen (`html.bs-printing`), the bulletin poured into
+columns one A4 page high, where Chrome breaks it as it breaks pages; the spacer before the
+footer gets the room left on the last page less 6 mm (a zoom or another browser laying
+out a line differently must not send the footer alone to a new page; a shadow carries the
+band to the edge), or that plus the next page if the footer no longer fits — a page
+holding the footer alone. Set, read and undone in one task, nothing shows and the maps
+keep their size.
+
+Page breaks get a 12 mm margin above and below (`--break-y`), but `@page` stays at 0 (any
+paper margin lets Chrome print its own header and footer, URL and date, in it): it is
+`.bs-page`'s padding, repeated on every page by `box-decoration-break: clone`. Its first
+child climbs back into it on page 1 (the letterhead has its own), the footer's shadow
+covers it on the last. The measure therefore sets the columns on `.bs-page`'s parent, so
+the padding repeats in each column as on paper.
+
+The maps: a WebGL canvas keeps the size of its last render, and a map's frame is not as
+wide on screen as on paper (an empty band beside it, or the map cropped). The PDF button
+(`store.exportPdf`) therefore puts the print layout on screen, waits for the maps to
+redraw in it (`print.preparePrint`, 8 s at most, `map.ts` imported on demand: the entry
+must never import the map chunk statically), prints, and restores (`finishPrint`, also on
+`afterprint`). Ctrl+P cannot wait: the canvas is stretched to its frame (`object-fit:
+cover`, no distortion). On paper, no zoom buttons; the attribution stays (OSM's licence).
+
+Two things keep the measure true:
+- every print rule is written `@variant print` (style.css), which emits it both under
+  `@media print` and under `.bs-printing`; Tailwind's `print:` utilities too (the variant
+  is redefined). A rule left in a bare `@media print` is invisible to the measure.
+- transitions are off while measuring (`.bs-measuring`): the canvas has `transition-all`,
+  and its padding would still read the screen value. Maps, forecast maps and cities are
+  `break-inside: avoid` like images and tables: a map cut in two does not read, and the
+  columns would carry it whole where printing slices it.
 
 The one exception to "thin" is images: they go through `api/images/` into the Wagtail
 library rather than living as dataURLs in `doc`, and come back as renditions

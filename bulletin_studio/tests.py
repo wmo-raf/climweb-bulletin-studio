@@ -1,8 +1,10 @@
 """One pass over the store API: a template, an issue made from it, a draft save,
 a publication, and the public page serving the rendered html."""
 import base64
+import html
 import json
 import os
+import re
 import tempfile
 from unittest import mock
 
@@ -214,6 +216,24 @@ class LetterheadTests(TestCase):
         organisation.logo_append = "Agence nationale de la météorologie"
         organisation.save()
         self.assertContains(self.client.get(url), 'data-letterhead-text="Agence nationale de la météorologie"')
+
+    def test_the_organisation_accounts_reach_the_studio(self):
+        # ClimWeb's footer lists them; the studio prints them at the end of the bulletin
+        url = reverse("bulletin_studio:app")
+        self.assertNotContains(self.client.get(url), "data-letterhead-social")
+
+        organisation = OrganisationSetting.for_site(Site.objects.get(is_default_site=True))
+        organisation.social_media_accounts = [
+            ("social_media_account", {"name": "Facebook", "icon": "cog", "full_url": "https://facebook.com/meteo"}),
+            ("social_media_account", {"name": "X", "icon": "no-such-icon", "full_url": "https://x.com/meteo"}),
+        ]
+        organisation.save()
+        page = self.client.get(url).content.decode()
+        social = re.search(r'data-letterhead-social="([^"]*)"', page).group(1)
+        self.assertEqual(json.loads(html.unescape(social)), [
+            {"name": "Facebook", "url": "https://facebook.com/meteo", "icon": "cog"},
+            {"name": "X", "url": "https://x.com/meteo", "icon": None},  # none of the admin's icons
+        ])
 
 
 class StudioStaticTests(SimpleTestCase):

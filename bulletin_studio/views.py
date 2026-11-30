@@ -94,19 +94,26 @@ def app(request):
 
 def _letterhead(request):
     """The identity ClimWeb's navbar shows, from Settings > Organisation: logo, flag
-    and the text beside them. The studio prints it above the bulletin but keeps it
-    out of the document: the public page has the navbar already, and a change in
-    the settings reaches every PDF printed after it."""
+    and the text beside them, and the office's accounts its footer lists. The studio
+    prints the first above the bulletin, the accounts (with the site) at its end, but
+    keeps them out of the document: the public page has the navbar and the footer
+    already, and a change in the settings reaches every PDF printed after it."""
     try:
         organisation = OrganisationSetting.for_request(request)
     except Exception:  # no Site for this host: a plain PDF, but the studio opens
         return {}
+    social = [
+        {"name": account.value.get("name") or "", "url": account.value["full_url"],
+         # an icon of the admin's sprite, as a service's
+         "icon": account.value.get("icon") if _admin_icon_exists(account.value.get("icon")) else None}
+        for account in organisation.social_media_accounts or [] if account.value.get("full_url")]
     return {
         "logo": _rendition_url(organisation.logo, LETTERHEAD_RENDITION),
         "flag": _rendition_url(organisation.country_flag, LETTERHEAD_RENDITION),
         # the navbar's text beside the logo, else the organisation's name (ClimWeb
         # before 1.2.1 has no logo_append)
         "text": getattr(organisation, "logo_append", None) or organisation.name,
+        "social": json.dumps(social) if social else "",
     }
 
 
