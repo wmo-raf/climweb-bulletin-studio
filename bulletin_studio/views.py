@@ -18,7 +18,7 @@ import nh3
 from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Count
+from django.db.models import Count, Min
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import NoReverseMatch, reverse
@@ -27,7 +27,7 @@ from django.views.decorators.http import require_http_methods
 from wagtail.admin.auth import require_admin_access
 from wagtail.images import get_image_model
 from wagtail.images.forms import get_image_form
-from wagtail.models import Collection, Page
+from wagtail.models import Collection, Page, Revision
 from wagtailcache.cache import clear_cache
 
 from climweb.base.models import OrganisationSetting
@@ -185,13 +185,22 @@ class _Related:
             self.product_images[product.pk] = _rendition_url(product.introduction_image, PRODUCT_RENDITION)
             self.services[product.pk] = {
                 "name": product.service.name,
-                "icon": product.service.icon if _admin_icon_exists(product.service.icon) else None}
+                "icon": product.service.icon if _admin_icon_exists(product.service.icon) else None,
+                # the site's order of its services, its menus' (null: unset)
+                "order": product.service.order}
 
         # An issue's template is in the list already when the list is the studio's: all of them.
         templates = [p for p in pages if p.is_template]
         self.titles = {p.pk: p.title for p in templates}
         others = {p.source_template_id for p in pages} - self.titles.keys() - {None}
         self.titles.update(Page.objects.filter(pk__in=others).values_list("pk", "title"))
+
+        # Wagtail keeps no creation date: a page's first revision is when it was made (the
+        # studio saves one as it makes a page, `issues.create_issue` too). One query for all.
+        # `purge_revisions` would move it to the oldest revision kept; ClimWeb never runs it.
+        self.created = {int(pk): created for pk, created in Revision.page_revisions
+                        .filter(object_id__in=[str(p.pk) for p in pages]).order_by()
+                        .values_list("object_id").annotate(Min("created_at"))}
 
         self.issue_counts = dict(
             BulletinPage.objects.filter(source_template__in=templates).order_by()
@@ -251,6 +260,7 @@ def _meta(page, parent=None, request=None, related=None):
         # the product's sector; its icon null when the admin has no icon of that name
         "service": related.services.get(parent.pk),
         "blockCount": page.block_count,
+        "createdAt": _ms(related.created.get(page.pk) or page.first_published_at),
         "updatedAt": _ms(page.latest_revision_created_at or page.last_published_at),
         "publishedAt": _ms(page.last_published_at),
         # An issue the draft task prepared, waiting for someone; null if made by hand.

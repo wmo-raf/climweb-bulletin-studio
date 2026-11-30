@@ -89,16 +89,18 @@ they are published. A template's `nextDraft` in the API says when the next one c
 which period it covers (`periods.next_draft`, skipping every period whose issue exists or
 was prepared — the same rule as the task).
 
-Navigation (JS, `router.ts`): home, templates, a template and its issues, bulletins
-(filters in the hash), the editor; "New publication" opens one dialog from anywhere — an
+Navigation (JS, `router.ts`): home, templates (a tree by service by default, or a list
+sorted by creation, last change, name, type or service; view, filter and sort in the hash),
+a template and its issues, bulletins (filters in the hash), the editor; "New publication" opens one dialog from anywhere — an
 issue of a template for the current, next or another period, or a **one-off** bulletin or
 flash without template, from a starting layout. A one-off is a non-template page with no
 `source_template` and no `valid_until`: the only page whose `date` the studio may set
 (`views._date_refused`), an issue's being its period's. An issue whose template was
 deleted looks the same, and is listed "without template". The list endpoint feeds all of
-it — `template`, `publishedAt`, `preparedAt`, `issueCount`, `nextDraft` per page, fetched
-in a constant number of queries (`views._Related`): the archive grows by an issue a day per
-daily template.
+it — `template`, `publishedAt`, `preparedAt`, `issueCount`, `nextDraft`, `createdAt` per
+page, fetched in a constant number of queries (`views._Related`): the archive grows by an
+issue a day per daily template. Wagtail keeps no creation date: `createdAt` is the page's
+first revision (the studio and `create_issue` save one as they make it).
 
 A template is recognised by its product's image (`productImage`): the product page's
 `introduction_image`, the thumbnail ClimWeb's product menu shows, as a square rendition. The
@@ -111,7 +113,8 @@ its product page's primary service, a "Service area" of ClimWeb's snippets
 registered with Wagtail (the OCHA humanitarian ones included: `agriculture`, `heavy-rain`,
 `heatwave`…), which the JS draws from the admin's own sprite (`<use href="#icon-…">`), loaded
 in every admin page already. A name matching no icon of the sprite (`views._admin_icons`)
-comes as null, and the studio shows the sector's initial.
+comes as null, and the studio shows the sector's initial. The templates tree groups by
+sector in the site's order of its services (`order`, its menus'), then by name.
 
 The Python side is deliberately thin: a menu entry, one model, one public template, nine
 JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:

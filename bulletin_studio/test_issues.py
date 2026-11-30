@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from wagtail import hooks
 from wagtail.images import get_image_model
-from wagtail.models import Page, Site
+from wagtail.models import Page, Revision, Site
 from wagtail.users.models import UserProfile
 
 from climweb.base.models.snippets import Product, ServiceCategory
@@ -319,13 +319,28 @@ class NavigationTests(IssueTestCase):
         # the product's primary service, a "Service area" of ClimWeb's snippets
         pk = self.template["id"]
         issue = self.new_issue({"date": "2026-10-05"}).json()
-        self.assertEqual(self.template["service"], {"name": "Bulletins", "icon": None}, "no icon")
+        self.assertEqual(self.template["service"], {"name": "Bulletins", "icon": None, "order": None}, "no icon")
         service = ProductPage.objects.get(pk=self.template["parent"]).service
         for icon, shown in (("cog", "cog"), ("no-such-icon", None)):
-            service.icon = icon
+            service.icon, service.order = icon, 2
             service.save()
-            self.assertEqual(self.read(pk)["service"], {"name": "Bulletins", "icon": shown}, icon)
+            self.assertEqual(self.read(pk)["service"], {"name": "Bulletins", "icon": shown, "order": 2}, icon)
             self.assertEqual(self.listed()[issue["id"]]["service"]["icon"], shown, "its issues share it")
+
+    def test_when_a_page_was_made(self):
+        # Wagtail keeps no creation date: the page's first revision, which later saves
+        # leave alone
+        pk = self.template["id"]
+        revisions = Revision.page_revisions.filter(object_id=str(pk))
+        made = ms(revisions.get().created_at)
+        self.assertEqual(self.template["createdAt"], made)
+        self.put(pk, title="Daily forecast")
+        self.assertEqual(revisions.count(), 2)
+        self.assertEqual(self.read(pk)["createdAt"], made)
+        self.assertEqual(self.listed()[pk]["createdAt"], made)
+        issue = self.new_issue({"date": "2026-10-05"}).json()
+        self.assertGreaterEqual(issue["createdAt"], made)
+        self.assertEqual(self.listed()[issue["id"]]["createdAt"], issue["createdAt"])
 
     def test_when_an_issue_was_prepared_and_published(self):
         BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6))
