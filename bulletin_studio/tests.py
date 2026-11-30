@@ -190,6 +190,26 @@ class ImageStoreTests(TestCase):
         self.assertEqual([i["id"] for i in self.client.get(url, {"q": "rain"}).json()], [flash.pk])
 
 
+class MapConfigTests(TestCase):
+    def setUp(self):
+        self.client.force_login(
+            get_user_model().objects.create_superuser("admin", "a@example.com", "pw"))
+
+    def test_the_catalogue_categories_reach_the_map_picker(self):
+        from geomanager.models import Category
+
+        Category.objects.all().delete()
+        rain = Category.objects.create(title="Rainfall", icon="heavy-rain", order=1)
+        satellite = Category.objects.create(title="Satellite", icon="satellite-dish", order=2)
+        Category.objects.create(title="Hidden", icon="cog", order=3, public=False)
+        config = self.client.get(reverse("bulletin_studio:map_config")).json()
+        # by the site's order, without the ones its map viewer hides
+        self.assertEqual(config["categories"], [
+            {"id": rain.pk, "title": "Rainfall", "icon": "heavy-rain"},
+            {"id": satellite.pk, "title": "Satellite", "icon": "satellite-dish"},
+        ])
+
+
 class LetterheadTests(TestCase):
     def setUp(self):
         self.client.force_login(

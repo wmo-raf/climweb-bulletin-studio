@@ -380,6 +380,18 @@ def map_settings(request):
     return {"datasetsUrl": datasets_url, "boundaryTilesUrl": boundary_tiles_url, "bounds": bounds}
 
 
+def _layer_categories():
+    """The catalogue's categories (Rainfall, Satellite…), which its datasets reference by
+    id: the map picker filters on them, and a flash's "Satellite image" starter opens on
+    the satellite one, recognised by its icon (the Data Helper's `satellite-dish`)."""
+    from geomanager.models import Category
+
+    return [
+        {"id": c.pk, "title": c.title, "icon": c.icon or None}
+        for c in Category.objects.filter(active=True, public=True).order_by("order", "pk")
+    ]
+
+
 def _clear_site_cache():
     """ClimWeb caches its public pages (wagtail-cache, hours in production) and
     clears them from Wagtail's `after_edit_page`/`after_delete_page` hooks, which
@@ -394,7 +406,10 @@ def _clear_site_cache():
 @require_admin_access
 @require_http_methods(["GET"])
 def map_config(request):
-    return JsonResponse(map_settings(request))
+    # the categories only here: the public page draws maps, it never picks a layer
+    config = map_settings(request)
+    config["categories"] = _layer_categories() if config["datasetsUrl"] else []
+    return JsonResponse(config)
 
 
 @require_admin_access

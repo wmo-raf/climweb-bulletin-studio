@@ -27,8 +27,9 @@ HomePage → ProductIndexPage → ProductPage ("Agromet bulletin")
 - The page serves the **HTML the JS app rendered**. There is no Python renderer of the
   block document, so the editor stays the single source of layout truth; the document
   itself (`doc`) is stored opaquely next to it.
-- A **media flash** is the other kind of template: one square image for social networks
-  (a title with the date, a map, what to do) and the text of its post. Its issues are
+- A **social media flash** is the other kind of template: one square image for social
+  networks (a title with the date over a satellite image, a map, a table or a photo) and
+  the text of its post. Its issues are
   published the same way; their page shows the image, and so does a shared link.
 
 ## Status
@@ -250,13 +251,15 @@ A shared link (WhatsApp, Facebook, X…) shows the page's image: ClimWeb's own o
 its `search_image`, which the studio sets on each save — a bulletin's first image or
 forecast map, a flash's image.
 
-A **media flash** is composed in a 540 px square — the organisation's logo and flag small
+A **social media flash** is composed in a 540 px square — the organisation's logo and flag small
 on a white bar at the top, the site's address at the foot, so the image still says where
 it comes from once forwarded — and exported at 1080 × 1080, the square every network
 shows uncropped. A map, forecast map or image fills the rest of the square, without a
 legend, and the banner (title and date) lies on it; the foot is on a transparent
-background. No text goes on the image: it is in the post, which goes with the image as
-its WhatsApp caption. The studio warns when the content no longer fits. Next to it, the
+background. No text goes on the image but a table's: it is in the post, which goes with
+the image as its WhatsApp caption. A new flash template starts from a satellite image (the
+layer picker opens on the catalogue's satellite category), a map, a table, an image of
+the author's, or the forecast map. The studio warns when the content no longer fits. Next to it, the
 text of the post, formatted as WhatsApp formats it (bold, italic, strikethrough, code,
 and every emoji, searchable in the admin's language), stored and copied in WhatsApp's own `*bold*` markup; then the
 ways to share it: the phone's share sheet (WhatsApp, Telegram… with the image attached),

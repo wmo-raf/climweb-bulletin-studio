@@ -183,7 +183,8 @@ product's image. The studio sets it on every save (`shareImage`, an image id, in
 revision like the html, so it changes when the page is published): a bulletin's first
 image or forecast map in reading order, a flash's capture.
 
-Media flashes (`kind = "flash"`, set when the template is made, copied to its issues):
+Social media flashes (`kind = "flash"`, set when the template is made, copied to its
+issues; "Social media flash", "Social media multimedia" in the UI, after the WMO review):
 one square image for social networks and the text of its post — a bulletin of another
 kind, made from a template and published the same way, so Python knows nothing more of
 them than the field. The studio shows the document as a 540 px square (`FlashCanvas.vue`:
@@ -197,8 +198,9 @@ it — the foot on a transparent background (dark text, white halo: it reads on 
 and on a dark satellite image), the blocks written before it at the top, those after it
 at the bottom, on cards. No map legend and no text on the image: the banner (title and
 date) is all it says, what happens and what to do are in the post, the image's caption
-on WhatsApp — the flash palette has no text, table, date or button block
-(`Sidebar.vue`). FlashCanvas finds the backdrop in the DOM
+on WhatsApp — the flash palette has no text, date or button block (`Sidebar.vue`). A
+table, yes: figures by place read better on the image than as lines of the post.
+FlashCanvas finds the backdrop in the DOM
 (`ui.backdropId`), not in the doc: a template's forecast map is only a preview its block
 loads. Its settings (layer, date, image…) are teleported under the square, where they
 hide nothing. Without a backdrop the blocks stack on white. On publish
@@ -219,6 +221,17 @@ account is connected. A flash map's framing follows the author (no "Frame here")
 capture hides the editing chrome and redraws the maps at their new size first (a resized
 WebGL canvas is blank until then). The logo, name and flag are Settings > Organisation,
 not the template.
+
+A flash's starters are one per medium (`templates.ts`): satellite image, map, table,
+custom image, and the forecast map where forecastmanager is installed. The satellite one
+is a map block marked `suggest: 'satellite'`: its picker opens on the catalogue's
+satellite category (the Data Helper's EUMETSAT MSG/MTG imagery, all WMS), recognised by
+its icon `satellite-dish`, else its name — category ids differ per site. `api/map-config/`
+lists the categories (geomanager's public ones, the site's order; not in the public
+page's context, which never picks a layer). The review also asked for a satellite
+animation and a custom video: not done, a flash is a PNG capture — a video would need
+an encoder in the browser (WebCodecs), a place to store it (ClimWeb has no video
+library) and a `<video>` on the public page.
 
 That choice is deliberate: a Python renderer of the block tree would be a second layout
 engine to keep in step with the JS one, which is what sank the plugin. The price is that a
