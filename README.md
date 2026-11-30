@@ -233,19 +233,19 @@ a 4000px photo never reaches the page. The document keeps that url plus the imag
 library endpoint lets an editor reuse an image that is already on the site — the agency
 logo, typically.
 
-Forecast maps (meteorological sites only, with forecastmanager) are redrawn after each
-forecast pull, so a bulletin never points at them: `POST api/forecast/` copies the current
-map into the library, in a "Forecast maps" collection, and hands back its rendition like
-any image. Promoting the same map twice returns the same image; the library picker leaves
-that collection to searches.
+Forecast maps (the "City forecast (Map)" block; meteorological sites only, with
+forecastmanager) are redrawn after each forecast pull, so a bulletin never points at
+them: `POST api/forecast/` copies the current map into the library, in a "Forecast maps"
+collection, and hands back its rendition like any image. Promoting the same map twice
+returns the same image; the library picker leaves that collection to searches.
 
-The same forecast also comes as a grid of cities (the "Cities" block): each city's
-weather icon, max/min temperatures and wind (an arrow, the compass point, the speed),
-in one to three columns, for all cities or a chosen list in a chosen order. It is html,
-not an image: it reflows on a phone, follows the editor's language and prints. An issue
-copies the forecast's values into its document, so a published bulletin keeps showing
-the forecast of its own date; "Update" appears when the office's forecast has changed
-since.
+The same forecast also comes as a grid of cities (the "City forecast (Table)" block):
+each city's weather icon, max/min temperatures and wind (an arrow, the compass point,
+the speed), in one to three columns, for all cities or a chosen list in a chosen order.
+It is html, not an image: it reflows on a phone, follows the editor's language and
+prints. An issue copies the forecast's values into its document, so a published
+bulletin keeps showing the forecast of its own date; "Update" appears when the office's
+forecast has changed since.
 
 A shared link (WhatsApp, Facebook, X…) shows the page's image: ClimWeb's own og:image,
 its `search_image`, which the studio sets on each save — a bulletin's first image or
