@@ -273,9 +273,10 @@ Maps come from geomanager's own layer catalogue (`api/datasets/`), no `Dashboard
 snippet to configure first. Picking a layer freezes its tile path, **its date** and its
 legend into the document — a published issue keeps showing the data of its own decade,
 and geomanager's raster tiles require a `time` parameter anyway. On the public page each
-map is a declarative `<div class="bs-map" data-tiles data-time data-bounds>` that
-`bulletin-studio-embed.js` hydrates with ClimWeb's own maplibre; the legend is plain html,
-so it prints.
+map is a declarative `<div class="bs-map" data-tiles data-time data-bounds data-basemap>`
+that `bulletin-studio-embed.js` hydrates with ClimWeb's own maplibre; the legend is plain
+html, so it prints. Each map has its basemap, one of those ClimWeb's home map offers:
+OpenFreeMap light (the default), bright or dark, Esri light grey, or OpenTopoMap.
 
 ## Development
 

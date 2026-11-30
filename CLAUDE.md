@@ -161,7 +161,8 @@ wide on screen as on paper (an empty band beside it, or the map cropped). The PD
 redraw in it (`print.preparePrint`, 8 s at most, `map.ts` imported on demand: the entry
 must never import the map chunk statically), prints, and restores (`finishPrint`, also on
 `afterprint`). Ctrl+P cannot wait: the canvas is stretched to its frame (`object-fit:
-cover`, no distortion). On paper, no zoom buttons; the attribution stays (OSM's licence).
+cover`, no distortion). On paper, no zoom buttons; the attribution stays (the basemap's
+licence).
 
 Two things keep the measure true:
 - every print rule is written `@variant print` (style.css), which emits it both under
@@ -192,7 +193,7 @@ one square image for social networks and the text of its post — a bulletin of 
 kind, made from a template and published the same way, so Python knows nothing more of
 them than the field. The studio shows the document as a 540 px square (`FlashCanvas.vue`:
 the organisation's logo and flag, small, at the top — its name only when there is no
-logo, which carries it already — the site and the OSM credit at the foot,
+logo, which carries it already — the site and the basemap's credit at the foot,
 so an image forwarded from group to group says where it comes from) and captures that DOM
 at 1080 px with modern-screenshot (`src/share.ts`) — no second layout engine. The first
 filled map, forecast map or image is the backdrop: it takes the whole square under the
@@ -243,8 +244,18 @@ published bulletin is a snapshot.
 Maps: the block stores the geomanager layer's tile **path** (relative — a document must
 survive a domain change), the frozen timestamp and the legend; the site supplies the
 boundary tiles and default bounds through `api/map-config/`. maplibre refuses relative
-urls in its sources, so `src/map.ts` makes them absolute at mount time. The basemap is
-deliberately light (OSM) where ClimWeb's dashboards are dark: a bulletin gets printed.
+urls in its sources, so `src/map.ts` makes them absolute at mount time.
+
+The basemap is the author's, per map: those of ClimWeb's home map switcher, same ids and
+sources (`src/basemaps.ts`) — Esri light grey, OpenFreeMap light, bright and dark
+(vector), OpenTopoMap — copied, as ClimWeb keeps that list inside its home map's bundle.
+Its "OSM Standard" is left out: openstreetmap.org's tiles did not show. The block stores
+the id only (`basemap`, `data-basemap` on the public page), an unknown one falls back on
+the default, OpenFreeMap light, as ClimWeb's: a bulletin gets printed. The layer and the
+boundaries go above the basemap but under its place names (a vector style has them), and
+a basemap that fails to load gives way to a plain ground: the layer is the content. The
+switcher's other mode, geomanager's own basemaps (ClimWeb's "Use Geomanager Basemaps",
+an MBTiles source on the site), is not followed yet.
 
 WMS layers (all 487 of the dev stack, everything the Data Helper provisions) have no
 TileJSON: geomanager serves a GetMap template (`{bbox-epsg-3857}`, which maplibre fills,
