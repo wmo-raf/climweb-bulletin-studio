@@ -113,6 +113,11 @@ def _letterhead(request):
         for account in organisation.social_media_accounts or [] if account.value.get("full_url")]
     return {
         "logo": _rendition_url(organisation.logo, LETTERHEAD_RENDITION),
+        # a light one, for a dark ground: a flash may lay its identity over a map or a
+        # satellite image. ClimWeb's footer logo (its footer is the site's primary
+        # colour), else its CMS logo ("a white transparent logo preferably")
+        "logo_light": _rendition_url(organisation.footer_logo or organisation.cms_logo,
+                                     LETTERHEAD_RENDITION),
         "flag": _rendition_url(organisation.country_flag, LETTERHEAD_RENDITION),
         # the navbar's text beside the logo, else the organisation's name (ClimWeb
         # before 1.2.1 has no logo_append)

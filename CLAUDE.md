@@ -238,6 +238,15 @@ capture hides the editing chrome and redraws the maps at their new size first (a
 WebGL canvas is blank until then). The logo, name and flag are Settings > Organisation,
 not the template.
 
+What the template keeps is how they show (`doc.identity`, the Settings tab beside the
+block palette, `FlashSettings.vue`; issues copy it with the doc): the logo or not, its
+dark version (the site's `logo`) or its light one (`footer_logo`, ClimWeb's footer being
+its primary colour, else `cms_logo`, "a white transparent logo preferably";
+`data-letterhead-logo-light`), the flag or not, and where — on a bar above the image
+(white, dark under a light logo) or laid over the image, which then fills the whole
+square, the logo haloed against it. A document without settings shows them all, on a
+white bar (`identity.ts`).
+
 A flash's starters are one per medium (`templates.ts`): satellite image, map, table,
 custom image, and the forecast map where forecastmanager is installed. The satellite one
 is a map block marked `suggest: 'satellite'`: its picker opens on the catalogue's

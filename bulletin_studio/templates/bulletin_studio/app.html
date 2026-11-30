@@ -54,6 +54,7 @@
          data-time-zone="{{ time_zone }}"
          {# Settings > Organisation: printed above the bulletin, the accounts (JSON) at its end #}
          {% if letterhead.logo %}data-letterhead-logo="{{ letterhead.logo }}"{% endif %}
+         {% if letterhead.logo_light %}data-letterhead-logo-light="{{ letterhead.logo_light }}"{% endif %}
          {% if letterhead.flag %}data-letterhead-flag="{{ letterhead.flag }}"{% endif %}
          {% if letterhead.text %}data-letterhead-text="{{ letterhead.text }}"{% endif %}
          {% if letterhead.social %}data-letterhead-social="{{ letterhead.social }}"{% endif %}

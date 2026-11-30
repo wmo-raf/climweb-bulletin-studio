@@ -251,9 +251,10 @@ A shared link (WhatsApp, Facebook, X…) shows the page's image: ClimWeb's own o
 its `search_image`, which the studio sets on each save — a bulletin's first image or
 forecast map, a flash's image.
 
-A **social media flash** is composed in a 540 px square — the organisation's logo and flag small
-on a white bar at the top, the site's address at the foot, so the image still says where
-it comes from once forwarded — and exported at 1080 × 1080, the square every network
+A **social media flash** is composed in a 540 px square — the organisation's logo and flag
+small at the top, on a bar or over the image, its dark or light logo (the flash's settings),
+the site's address at the foot, so the image still says where it comes from once
+forwarded — and exported at 1080 × 1080, the square every network
 shows uncropped. A map, forecast map or image fills the rest of the square, without a
 legend, and the banner (title and date) lies on it; the foot is on a transparent
 background. No text goes on the image but a table's: it is in the post, which goes with

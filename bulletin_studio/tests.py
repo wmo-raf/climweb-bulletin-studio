@@ -237,6 +237,24 @@ class LetterheadTests(TestCase):
         organisation.save()
         self.assertContains(self.client.get(url), 'data-letterhead-text="Agence nationale de la météorologie"')
 
+    def test_a_light_logo_for_a_dark_ground(self):
+        # a flash's identity over a map: the footer's logo, else the CMS's
+        url = reverse("bulletin_studio:app")
+        organisation = OrganisationSetting.for_site(Site.objects.get(is_default_site=True))
+        cms, footer = (
+            get_image_model().objects.create(
+                title=name, file=SimpleUploadedFile(f"{name}.png", PNG, content_type="image/png"))
+            for name in ("cms", "footer"))
+        self.assertNotContains(self.client.get(url), "data-letterhead-logo-light")
+        organisation.cms_logo = cms
+        organisation.save()
+        self.assertRegex(self.client.get(url).content.decode(),
+                         r'data-letterhead-logo-light="/media/images/cms[^"]*\.height-240\.png"')
+        organisation.footer_logo = footer
+        organisation.save()
+        self.assertRegex(self.client.get(url).content.decode(),
+                         r'data-letterhead-logo-light="/media/images/footer[^"]*\.height-240\.png"')
+
     def test_the_organisation_accounts_reach_the_studio(self):
         # ClimWeb's footer lists them; the studio prints them at the end of the bulletin
         url = reverse("bulletin_studio:app")
