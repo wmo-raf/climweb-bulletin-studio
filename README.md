@@ -195,7 +195,7 @@ All under `/<admin path>/bulletin-studio/`, staff-only, CSRF-protected (send `X-
 | `GET` | `api/forecast/cities/` | the published forecast of `?date=&period=` city by city, and every city |
 | `GET` | `api/bulletins/` | every template and publication, metadata only: template, publication and preparation times, a template's issue count and next automatic draft |
 | `POST` | `api/bulletins/` | create under a product page (`kind`: `bulletin` or `flash`, then fixed; `date`: a one-off's day) |
-| `GET` | `api/bulletins/<id>/` | read one, with its document (latest draft) |
+| `GET` | `api/bulletins/<id>/` | read one, with its document (latest draft) and the photos its header can lie on (`backgrounds`: its service page's banner, its product's image) |
 | `PUT` | `api/bulletins/<id>/` | save — a Wagtail draft revision (`shareImage`: the image of its link preview; `date`: a one-off's day, refused on an issue or a template) |
 | `POST` | `api/bulletins/<id>/issues/` | a new issue of this template, the one of the period containing `{date}` (today by default), made on the server |
 | `POST` | `api/bulletins/<id>/publish/` | publish the draft |

@@ -53,6 +53,10 @@ LETTERHEAD_RENDITION = "height-240"
 # A product's image (its introduction image, the thumbnail ClimWeb's product menu shows),
 # beside its templates in the studio, in a disc up to 48 px wide.
 PRODUCT_RENDITION = "fill-96x96"
+# The photos a bulletin's header can lie on: as wide as the editor's page at twice its
+# definition, more than paper needs. A smaller original would show blurred across it.
+BACKGROUND_RENDITION = "width-1600"
+BACKGROUND_MIN_WIDTH = 1200
 
 # Point this at a running `npm run dev` (e.g. http://localhost:5180) to serve the
 # frontend from Vite with HMR instead of the bundle vendored under static/.
@@ -274,6 +278,30 @@ def _meta(page, parent=None, request=None, related=None):
 
 def _full(page, parent=None, request=None):
     return {**_meta(page, parent, request), "doc": page.doc}
+
+
+def _backgrounds(parent):
+    """The photos a page's header can lie on, behind its colour: the banner of its
+    service's page (ClimWeb's Services section), then its product's image - both shown
+    full width on the site, large enough to cross a header. As renditions, like the
+    images of a bulletin: their urls survive in the html of a published page."""
+    from climweb.pages.services.models import ServicePage
+
+    product = (ProductPage.objects.filter(pk=parent.pk)
+               .select_related("service", "introduction_image").first())
+    if not product:
+        return []
+    service_page = (ServicePage.objects.filter(service=product.service)
+                    .select_related("banner_image").first())
+    found = []
+    for source, image, name in (
+            ("service", service_page and service_page.banner_image, product.service.name),
+            ("product", product.introduction_image, product.title)):
+        if not image or image.width < BACKGROUND_MIN_WIDTH or any(f["id"] == image.pk for f in found):
+            continue
+        if src := _rendition_url(image, BACKGROUND_RENDITION):
+            found.append({"source": source, "name": name, "id": image.pk, "src": src})
+    return found
 
 
 def _read_body(request):
@@ -508,7 +536,9 @@ def bulletin(request, pk):
     # period the draft task prepared (the task writes the row alone).
     latest = page.get_latest_revision_as_object()
     latest.last_published_at, latest.last_draft = page.last_published_at, page.last_draft
-    return JsonResponse(_full(latest, page.get_parent(), request))
+    parent = page.get_parent()
+    # what the editor offers, on opening only: not with every save
+    return JsonResponse({**_full(latest, parent, request), "backgrounds": _backgrounds(parent)})
 
 
 @require_admin_access

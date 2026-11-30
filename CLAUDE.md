@@ -116,6 +116,18 @@ in every admin page already. A name matching no icon of the sprite (`views._admi
 comes as null, and the studio shows the sector's initial. The templates tree groups by
 sector in the site's order of its services (`order`, its menus'), then by name.
 
+A bulletin's header can lie on a photo, under its colour, which becomes a veil (thick on
+the text's side, a mask on the colour, `content.css`): the banner of its service's page
+(ClimWeb's Services section, `ServicePage.banner_image`; a `ServiceCategory` has no image)
+or its product's image, both shown full width on the site. Only those 1200 px wide or
+more, as a `width-1600` rendition: `backgrounds` in the page's GET only, the editor's on
+opening, never in the list. The header stores the image's id and rendition url (`image`),
+like an image block: the url survives in the published html, a photo deleted from the
+library breaks it. Not in a flash, whose backdrop is a map or an image already.
+Nor its "transparent" colour (`bg: 'transparent'`, `colors.TRANSPARENT`): a bulletin's
+header without colour writes dark on the page, white with a shadow on its photo, with
+no veil; the PDF footer, which takes the header's colour, is then light grey.
+
 The Python side is deliberately thin: a menu entry, one model, one public template, nine
 JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
 

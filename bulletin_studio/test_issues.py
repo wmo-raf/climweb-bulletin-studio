@@ -2,6 +2,7 @@
 template's cadence, its forecast maps frozen, kept offline until the studio has
 rendered it."""
 import hashlib
+import io
 import json
 import tempfile
 from datetime import date, datetime, time
@@ -19,6 +20,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image as PILImage
 from wagtail import hooks
 from wagtail.images import get_image_model
 from wagtail.models import Page, Revision, Site
@@ -26,6 +28,7 @@ from wagtail.users.models import UserProfile
 
 from climweb.base.models.snippets import Product, ServiceCategory
 from climweb.pages.products.models import ProductIndexPage, ProductPage
+from climweb.pages.services.models import ServiceIndexPage, ServicePage
 
 from .issues import create_drafts, issue_title
 from .models import BulletinPage
@@ -314,6 +317,39 @@ class NavigationTests(IssueTestCase):
         issue = self.new_issue({"date": "2026-10-05"}).json()
         self.assertEqual(self.listed()[pk]["productImage"], thumb)
         self.assertEqual(self.listed()[issue["id"]]["productImage"], thumb, "its issues share it")
+
+    def test_a_header_can_lie_on_the_photo_of_its_service_or_product(self):
+        # the banner of the service's page in ClimWeb's Services, then the product's
+        # image: large ones only, offered when the editor opens the page
+        pk = self.template["id"]
+        self.assertEqual(self.read(pk)["backgrounds"], [], "neither has one")
+
+        def photo(name, width):
+            data = io.BytesIO()
+            PILImage.new("RGB", (width, 40), "teal").save(data, "PNG")
+            return get_image_model().objects.create(
+                title=name, file=SimpleUploadedFile(f"{name}.png", data.getvalue(), content_type="image/png"))
+
+        product = ProductPage.objects.filter(pk=self.template["parent"])
+        product.update(introduction_image=photo("thumb", 600))
+        self.assertEqual(self.read(pk)["backgrounds"], [], "too small to cross a header")
+
+        field, sky = photo("field", 2000), photo("sky", 1300)
+        product.update(introduction_image=field)
+        index = ServiceIndexPage(title="Services", slug="services")
+        Page.objects.get(depth=1).add_child(instance=index)
+        index.add_child(instance=ServicePage(
+            title="Bulletins", slug="bulletins", service=product.get().service, banner_title="Bulletins",
+            banner_image=sky, introduction_title="Bulletins", introduction_text="<p>Bulletins</p>"))
+        found = self.read(pk)["backgrounds"]
+        self.assertEqual([(b["source"], b["name"], b["id"]) for b in found],
+                         [("service", "Bulletins", sky.pk), ("product", "Daily", field.pk)])
+        self.assertRegex(found[1]["src"], r"^/media/images/field[^/]*\.width-1600\.png$")
+        self.assertNotIn("backgrounds", self.listed()[pk], "not in the list")
+
+        # one photo for both: offered once
+        ServicePage.objects.update(banner_image=field)
+        self.assertEqual([b["source"] for b in self.read(pk)["backgrounds"]], ["service"])
 
     def test_a_page_names_the_sector_of_its_product(self):
         # the product's primary service, a "Service area" of ClimWeb's snippets
