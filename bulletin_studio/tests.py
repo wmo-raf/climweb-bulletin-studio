@@ -2,6 +2,7 @@
 a publication, and the public page serving the rendered html."""
 import base64
 import html
+import io
 import json
 import os
 import re
@@ -188,6 +189,32 @@ class ImageStoreTests(TestCase):
         # the flashes' captures stay out of the picker, unless searched for
         self.assertEqual([i["id"] for i in self.client.get(url).json()], [photo.pk])
         self.assertEqual([i["id"] for i in self.client.get(url, {"q": "rain"}).json()], [flash.pk])
+
+    def test_an_animated_gif_keeps_its_frames(self):
+        from PIL import Image as PILImage
+
+        def gif(frames):
+            out = io.BytesIO()
+            images = [PILImage.new("RGB", (8, 8), color) for color in ("red", "blue")[:frames]]
+            images[0].save(out, "GIF", save_all=True, append_images=images[1:], duration=400, loop=0)
+            return out.getvalue()
+
+        url = reverse("bulletin_studio:images")
+
+        def upload(name, data):
+            response = self.client.post(url, {
+                "title": name, "purpose": "flash",
+                "file": SimpleUploadedFile(f"{name}.gif", data, content_type="image/gif")})
+            self.assertEqual(response.status_code, 201, response.content)
+            return response.json()
+
+        # an animated flash's capture: a rendition would keep its first frame only
+        animated = upload("loop", gif(2))
+        self.assertEqual(animated["url"], get_image_model().objects.get(pk=animated["id"]).file.url)
+        self.assertTrue(animated["url"].endswith(".gif"))
+        self.assertEqual((animated["width"], animated["height"]), (8, 8))
+        # a still GIF goes through a rendition, as any image (Wagtail makes it a PNG)
+        self.assertTrue(upload("still", gif(1))["url"].endswith(".png"))
 
 
 class MapConfigTests(TestCase):

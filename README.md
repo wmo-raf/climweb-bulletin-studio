@@ -28,8 +28,9 @@ HomePage → ProductIndexPage → ProductPage ("Agromet bulletin")
   block document, so the editor stays the single source of layout truth; the document
   itself (`doc`) is stored opaquely next to it.
 - A **social media flash** is the other kind of template: one square image for social
-  networks (a title with the date over a satellite image, a map, a table or a photo) and
-  the text of its post. Its issues are
+  networks (a title with the date over a satellite image, a map, a table or a photo —
+  or an animated GIF of a layer's last dates, a satellite loop) and the text of its post.
+  Its issues are
   published the same way; their page shows the image, and so does a shared link.
 
 ## Status
@@ -259,8 +260,13 @@ shows uncropped. A map, forecast map or image fills the rest of the square, with
 legend, and the banner (title and date) lies on it; the foot is on a transparent
 background. No text goes on the image but a table's: it is in the post, which goes with
 the image as its WhatsApp caption. A new flash template starts from a satellite image (the
-layer picker opens on the catalogue's satellite category), a map, a table, an image of
-the author's, or the forecast map. The studio warns when the content no longer fits. Next to it, the
+layer picker opens on the catalogue's satellite category), a satellite animation, a map, a
+table, an image of the author's, or the forecast map. An **animation** block plays a
+layer's dates one after the other: the author picks the layer, sees its dates, and sets
+how many images (2–24), up to which date (the most recent, re-read each time a draft is
+opened, or a chosen one) and how fast. The flash is then exported as an animated GIF of
+the whole square, 720 × 720, one image per date with the date written on it. The studio
+warns when the content no longer fits. Next to it, the
 text of the post, formatted as WhatsApp formats it (bold, italic, strikethrough, code,
 and every emoji, searchable in the admin's language), stored and copied in WhatsApp's own `*bold*` markup; then the
 ways to share it: the phone's share sheet (WhatsApp, Telegram… with the image attached),

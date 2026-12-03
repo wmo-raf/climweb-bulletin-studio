@@ -247,16 +247,36 @@ its primary colour, else `cms_logo`, "a white transparent logo preferably";
 square, the logo haloed against it. A document without settings shows them all, on a
 white bar (`identity.ts`).
 
-A flash's starters are one per medium (`templates.ts`): satellite image, map, table,
-custom image, and the forecast map where forecastmanager is installed. The satellite one
-is a map block marked `suggest: 'satellite'`: its picker opens on the catalogue's
+A flash's starters are one per medium (`templates.ts`): satellite image, satellite
+animation, map, table, custom image, and the forecast map where forecastmanager is
+installed. The satellite ones are a map or animation block marked `suggest: 'satellite'`:
+its picker (`LayerPicker.vue`, shared by both blocks) opens on the catalogue's
 satellite category (the Data Helper's EUMETSAT MSG/MTG imagery, all WMS), recognised by
 its icon `satellite-dish`, else its name — category ids differ per site. `api/map-config/`
 lists the categories (geomanager's public ones, the site's order; not in the public
-page's context, which never picks a layer). The review also asked for a satellite
-animation and a custom video: not done, a flash is a PNG capture — a video would need
-an encoder in the browser (WebCodecs), a place to store it (ClimWeb has no video
-library) and a `<video>` on the public page.
+page's context, which never picks a layer). The review also asked for a custom video:
+not done — a video would need an encoder in the browser (WebCodecs), a place to store it
+(ClimWeb has no video library) and a `<video>` on the public page.
+
+The satellite animation it asked for is an **animated GIF** of the whole square: the
+`animation` block (flash palette only — paper does not move), a layer and its last dates
+one after the other (`src/animation/`). The block keeps the recipe, never an image:
+`frames` (2–24), `delay` per image (the last one held ×3), `times` (frozen at the last
+read of the service) and `latest` — true, a draft re-reads the service's newest dates on
+opening (an issue made from a template animates its own day, not the template's), never
+a live flash; picking a last image pins it. The map mounts one raster layer per date,
+opacity 0 but the shown one (`map.ts` `frames`/`showFrame`: a transparent layer still
+loads its tiles, so the loop starts once everything is there and a frame never waits). At
+export the player (`player.ts`, registered by element like `mountedMaps`) steps the dates
+and `record.ts` captures the card at each one — the same modern-screenshot capture as the
+PNG, one context for all frames — into gifenc (`gif.ts`, a 9 KB chunk loaded on demand),
+at 720 px: a GIF has no compression across frames, and 24 at 1080 would pass Wagtail's
+10 MB upload ceiling (12 MSG frames make ~0.7 MB). The date of each frame is written on
+it (`.bs-anim-time`): an animation without its dates does not read. The capture is a GIF
+wherever the PNG was (publish, download, share sheet), except the clipboard, which takes
+PNG only: "Copy the image" hides. Wagtail would serve the GIF's rendition as a PNG of its
+first frame (Willow's Pillow plugin knows no animation, ClimWeb has no Wand), so
+`views._image` gives an animated GIF's original file instead.
 
 That choice is deliberate: a Python renderer of the block tree would be a second layout
 engine to keep in step with the JS one, which is what sank the plugin. The price is that a

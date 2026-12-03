@@ -24,6 +24,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+from PIL import Image as PILImage
 from wagtail.admin.auth import require_admin_access
 from wagtail.images import get_image_model
 from wagtail.images.forms import get_image_form
@@ -580,14 +581,30 @@ def publish(request, pk):
     return JsonResponse(_meta(page, request=request))
 
 
+def _animated(image):
+    """An animated GIF: an animated flash's capture, or one an author uploaded. Asked
+    of Pillow itself: Willow's Pillow plugin answers no to every image."""
+    if not image.file.name.lower().endswith(".gif"):
+        return False
+    with image.open_file() as f:
+        return getattr(PILImage.open(f), "is_animated", False)
+
+
 def _image(image):
-    rendition = image.get_rendition(IMAGE_RENDITION)
+    # An animated GIF is served as uploaded: without Wand (ClimWeb has none), Wagtail
+    # renders it through Pillow, as a PNG of its first frame. The original file stays
+    # on disk as long as the image, like a rendition.
+    if _animated(image):
+        url, width, height = image.file.url, image.width, image.height
+    else:
+        rendition = image.get_rendition(IMAGE_RENDITION)
+        url, width, height = rendition.url, rendition.width, rendition.height
     return {
         "id": image.pk,
         "title": image.title,
-        "url": rendition.url,
-        "width": rendition.width,
-        "height": rendition.height,
+        "url": url,
+        "width": width,
+        "height": height,
         "thumb": image.get_rendition(IMAGE_THUMB).url,
         "alt": image.description or "",
     }
