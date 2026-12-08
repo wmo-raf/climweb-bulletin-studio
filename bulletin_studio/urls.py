@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/bulletins/<int:pk>/", views.bulletin, name="bulletin"),
     path("api/bulletins/<int:pk>/publish/", views.publish, name="publish"),
     path("api/bulletins/<int:pk>/issues/", views.new_issue, name="new_issue"),
+    path("api/settings/", views.studio_settings, name="settings"),
     path("", views.app, name="app"),
 ]

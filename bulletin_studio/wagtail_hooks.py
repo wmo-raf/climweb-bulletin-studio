@@ -3,6 +3,7 @@ import re
 from importlib.metadata import PackageNotFoundError, version
 
 from django.contrib import messages
+from django.contrib.auth.models import Permission
 from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import include, path, reverse
@@ -23,6 +24,14 @@ def register_bulletin_studio_urls():
     return [
         path("bulletin-studio/", include((bulletin_studio_urls, "bulletin_studio"))),
     ]
+
+
+@hooks.register("register_permissions")
+def register_studio_settings_permission():
+    # Wagtail's group editor lists it: an administrator gives the studio's settings to
+    # whom they choose. Its "Settings" section is not in Wagtail's menu, nor this model.
+    return Permission.objects.filter(content_type__app_label="bulletin_studio",
+                                     codename="change_studiosettings")
 
 
 PRE_RELEASES = {"a": "alpha", "b": "beta", "rc": "RC"}

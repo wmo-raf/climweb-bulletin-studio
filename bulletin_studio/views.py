@@ -36,9 +36,13 @@ from climweb.pages.products.models import ProductPage
 
 from . import periods
 from .forecast import MAPS_COLLECTION
-from .models import BULLETIN, FLASH, KINDS, BulletinPage
+from .models import BULLETIN, FLASH, KINDS, BulletinPage, StudioSettings
 
 MAX_BODY = 5 * 1024 * 1024  # a bulletin is text + image references, not a payload dump
+MAX_SETTINGS = 64 * 1024  # a few choices and colours
+# Who may change the studio's settings, which every bulletin follows: superusers, and
+# the groups an administrator gives it to (Wagtail's group editor lists it).
+CHANGE_SETTINGS = "bulletin_studio.change_studiosettings"
 
 # What goes into a bulletin, and what the picker shows. Renditions are files on
 # disk, so the urls stay valid in the published html snapshot.
@@ -90,6 +94,9 @@ def app(request):
         # the site's: the drafts are prepared on it, whatever the admin user's own zone
         "time_zone": settings.TIME_ZONE,
         "letterhead": _letterhead(request),
+        # read at startup, like the letterhead: a block added or rendered needs them at once
+        "studio_settings": json.dumps(StudioSettings.load(request_or_site=request).values),
+        "can_change_settings": request.user.has_perm(CHANGE_SETTINGS),
         # no forecastmanager, no forecast blocks: the app leaves them out of its palette
         **({"forecast_url": reverse("bulletin_studio:forecast"),
             "forecast_cities_url": reverse("bulletin_studio:forecast_cities")}
@@ -454,6 +461,28 @@ def map_config(request):
     config = map_settings(request)
     config["categories"] = _layer_categories() if config["datasetsUrl"] else []
     return JsonResponse(config)
+
+
+@require_admin_access
+@require_http_methods(["GET", "PUT"])
+def studio_settings(request):
+    """The studio's settings (`StudioSettings`), stored as the JS sends them: an
+    object, which the JS completes and checks itself when it reads it."""
+    stored = StudioSettings.load(request_or_site=request)
+    if request.method == "PUT":
+        if not request.user.has_perm(CHANGE_SETTINGS):
+            return JsonResponse({"error": "you may not change the studio's settings"}, status=403)
+        if len(request.body) > MAX_SETTINGS:
+            return JsonResponse({"error": "payload too large"}, status=400)
+        try:
+            values = json.loads(request.body or b"null")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            values = None
+        if not isinstance(values, dict):
+            return JsonResponse({"error": "expected a JSON object"}, status=400)
+        stored.values = values
+        stored.save()
+    return JsonResponse(stored.values)
 
 
 @require_admin_access

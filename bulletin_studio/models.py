@@ -13,6 +13,7 @@ from django.http import Http404
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.forms import WagtailAdminPageForm
+from wagtail.contrib.settings.models import BaseGenericSetting
 
 from climweb.pages.products.models import ProductItemPage
 
@@ -107,6 +108,19 @@ class BulletinPage(ProductItemPage):
         if self.is_template:
             raise Http404
         return super().serve(request, *args, **kwargs)
+
+
+class StudioSettings(BaseGenericSetting):
+    """The studio's settings, the same for every bulletin and flash of the site: what a
+    block takes when it is added (the basemap), how a kind of block shows (the colours
+    of the city forecasts). Edited in the studio's Settings section, not in Wagtail's
+    Settings menu, and opaque like a bulletin's `doc`: the JS completes what it reads,
+    so a setting added later needs no migration."""
+
+    values = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = _("Bulletin Studio settings")
 
 
 # Per-site setting of the forecast map; lives with the rest of the forecast code.

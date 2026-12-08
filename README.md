@@ -194,6 +194,8 @@ All under `/<admin path>/bulletin-studio/`, staff-only, CSRF-protected (send `X-
 | `GET` | `api/forecast/` | the forecast maps drawn from `?date=` (today by default), and the periods they cover |
 | `POST` | `api/forecast/` | promote one (`{date, period}`) into the image library, frozen |
 | `GET` | `api/forecast/cities/` | the published forecast of `?date=&period=` city by city, and every city |
+| `GET` | `api/settings/` | the studio's settings, the whole site's (a JSON object the studio completes) |
+| `PUT` | `api/settings/` | replace them — superusers, and the groups given "Can change Bulletin Studio settings" |
 | `GET` | `api/bulletins/` | every template and publication, metadata only: template, publication and preparation times, a template's issue count and next automatic draft |
 | `POST` | `api/bulletins/` | create under a product page (`kind`: `bulletin` or `flash`, then fixed; `date`: a one-off's day) |
 | `GET` | `api/bulletins/<id>/` | read one, with its document (latest draft) and the photos its header can lie on (`backgrounds`: its service page's banner, its product's image) |
@@ -285,6 +287,14 @@ map is a declarative `<div class="bs-map" data-tiles data-time data-bounds data-
 that `bulletin-studio-embed.js` hydrates with ClimWeb's own maplibre; the legend is plain
 html, so it prints. Each map has its basemap, one of those ClimWeb's home map offers:
 OpenFreeMap light (the default), bright or dark, Esri light grey, or OpenTopoMap.
+
+The studio's **Settings** section holds what every bulletin and flash of the site
+follows: the defaults a block takes when it is added (the basemap of maps and
+animations), then a section per kind of block (the colours of the city forecasts'
+maximum and minimum temperatures). A published page keeps the colours it was published
+with until its next publication. Every editor reads them; changing them takes the
+"Can change Bulletin Studio settings" permission, which superusers have and an
+administrator can give to a group (Settings › Groups in Wagtail).
 
 ## Development
 

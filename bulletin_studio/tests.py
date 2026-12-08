@@ -10,6 +10,7 @@ import tempfile
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.conf import settings
 from django.test import Client, SimpleTestCase, TestCase, override_settings
@@ -299,6 +300,55 @@ class LetterheadTests(TestCase):
             {"name": "Facebook", "url": "https://facebook.com/meteo", "icon": "cog"},
             {"name": "X", "url": "https://x.com/meteo", "icon": None},  # none of the admin's icons
         ])
+
+
+class StudioSettingsTests(TestCase):
+    def setUp(self):
+        self.url = reverse("bulletin_studio:settings")
+        self.admin = get_user_model().objects.create_superuser("admin", "a@example.com", "pw")
+        # an editor: the admin and the studio, not the settings
+        self.editor = get_user_model().objects.create_user("editor", "e@example.com", "pw")
+        self.editor.user_permissions.add(
+            Permission.objects.get(content_type__app_label="wagtailadmin", codename="access_admin"))
+
+    def put(self, payload):
+        return self.client.put(self.url, data=json.dumps(payload), content_type="application/json")
+
+    def test_the_settings_are_stored_as_the_studio_sends_them(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url).json(), {})
+        values = {"defaults": {"basemap": "open-topo"}, "cities": {"max": "#b91c1c", "min": "#0369a1"}}
+        self.assertEqual(self.put(values).json(), values)
+        self.assertEqual(self.client.get(self.url).json(), values)
+        # and the studio has them on opening
+        page = self.client.get(reverse("bulletin_studio:app")).content.decode()
+        stored = re.search(r'data-settings="([^"]*)"', page).group(1)
+        self.assertEqual(json.loads(html.unescape(stored)), values)
+        self.assertIn("data-can-change-settings", page)
+
+    def test_only_an_object_is_stored(self):
+        self.client.force_login(self.admin)
+        for body in ("[1, 2]", "null", "{oops"):
+            response = self.client.put(self.url, data=body, content_type="application/json")
+            self.assertEqual(response.status_code, 400, body)
+        self.assertEqual(self.client.get(self.url).json(), {})
+
+    def test_an_editor_reads_them_but_does_not_change_them(self):
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.put({"cities": {"max": "#000000"}}).status_code, 403)
+        self.assertNotIn("data-can-change-settings",
+                         self.client.get(reverse("bulletin_studio:app")).content.decode())
+        # until an administrator gives them the permission, which Wagtail's group editor lists
+        from wagtail import hooks
+        listed = [p for fn in hooks.get_hooks("register_permissions") for p in fn()]
+        change = Permission.objects.get(content_type__app_label="bulletin_studio",
+                                        codename="change_studiosettings")
+        self.assertIn(change, listed)
+        self.editor.user_permissions.add(change)
+        self.editor = get_user_model().objects.get(pk=self.editor.pk)  # no cached permissions
+        self.client.force_login(self.editor)
+        self.assertEqual(self.put({"cities": {"max": "#000000"}}).status_code, 200)
 
 
 class StudioStaticTests(SimpleTestCase):

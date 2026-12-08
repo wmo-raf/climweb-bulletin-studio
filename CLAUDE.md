@@ -91,7 +91,7 @@ was prepared — the same rule as the task).
 
 Navigation (JS, `router.ts`): home, templates (a tree by service by default, or a list
 sorted by creation, last change, name, type or service; view, filter and sort in the hash),
-a template and its issues, bulletins (filters in the hash), the editor; "New publication" opens one dialog from anywhere — an
+a template and its issues, bulletins (filters in the hash), the settings, the editor; "New publication" opens one dialog from anywhere — an
 issue of a template for the current, next or another period, or a **one-off** bulletin or
 flash without template, from a starting layout. A template's own "New issue" / "New flash"
 (its row, its page, its editor) skips it and makes the current period's at once: the
@@ -103,6 +103,22 @@ it — `template`, `publishedAt`, `preparedAt`, `issueCount`, `nextDraft`, `crea
 page, fetched in a constant number of queries (`views._Related`): the archive grows by an
 issue a day per daily template. Wagtail keeps no creation date: `createdAt` is the page's
 first revision (the studio and `create_issue` save one as they make it).
+
+The studio's Settings section (`#/settings`, `SettingsPage.vue`) holds the site's own
+settings, the same for every bulletin and flash (a flash's identity is its template's).
+Two kinds: defaults, which a block takes when it is added (the basemap of maps and
+animations; blocks already placed keep theirs), then a section per kind of block for how
+it shows (the colours of the city forecasts' maximum and minimum temperatures), which
+rendering follows. Those colours are written into the html (`--bs-tmax`/`--bs-tmin` on
+`.bs-cities`, read by content.css), so a published page keeps those of its publication
+until the next. `StudioSettings` stores them (a `BaseGenericSetting`, one per
+installation, kept out of Wagtail's Settings menu) as an opaque JSON object, like `doc`:
+`settings.ts` completes and checks what it reads (`settingsOf`: a retired basemap, a
+colour that is not one, fall back on the default), so a setting added later needs no
+migration. The studio reads them at startup (`data-settings`) and saves them through
+`api/settings/`, edited on a copy that "Save" sends: they apply to everyone. Changing them
+takes `change_studiosettings` — superusers, and the groups an administrator gives it to in
+Wagtail's group editor (`register_permissions`); the others read them.
 
 A template is recognised by its product's image (`productImage`): the product page's
 `introduction_image`, the thumbnail ClimWeb's product menu shows, as a square rendition. The
@@ -130,8 +146,8 @@ Nor its "transparent" colour (`bg: 'transparent'`, `colors.TRANSPARENT`): a bull
 header without colour writes dark on the page, white with a shadow on its photo, with
 no veil; the PDF footer, which takes the header's colour, is then light grey.
 
-The Python side is deliberately thin: a menu entry, one model, one public template, nine
-JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
+The Python side is deliberately thin: a menu entry, one page model (and two settings),
+one public template, ten JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
 
 - `doc` — the editor's JSON, stored opaquely (no Python mirror to keep in sync)
 - `html` — what the editor rendered from it, and the **only** content the public page
@@ -294,7 +310,9 @@ sources (`src/basemaps.ts`) — Esri light grey, OpenFreeMap light, bright and d
 (vector), OpenTopoMap — copied, as ClimWeb keeps that list inside its home map's bundle.
 Its "OSM Standard" is left out: openstreetmap.org's tiles did not show. The block stores
 the id only (`basemap`, `data-basemap` on the public page), an unknown one falls back on
-the default, OpenFreeMap light, as ClimWeb's: a bulletin gets printed. The layer and the
+the default, OpenFreeMap light, as ClimWeb's: a bulletin gets printed. A map or animation
+added takes the studio's default basemap (Settings), that one until an office picks
+another. The layer and the
 boundaries go above the basemap but under its place names (a vector style has them), and
 a basemap that fails to load gives way to a plain ground: the layer is the content. The
 switcher's other mode, geomanager's own basemaps (ClimWeb's "Use Geomanager Basemaps",
@@ -361,7 +379,8 @@ so Python never filters. Icons are referenced by their unhashed static path
 (`/static/forecastmanager/weathericons/<symbol>.svg`): a hashed name would change with
 the icon under a published bulletin. Values are rounded for display, never converted:
 the wind stays in the office's unit. The arrow is a CSS shape turned by an inline
-`style` — the only way to orient something in sanitized html (no svg, no script).
+`style` — the only way to orient something in sanitized html (no svg, no script); the
+colours of max and min are the studio's Settings, inline custom properties likewise.
 
 Gotchas worth knowing (mostly learned from the plugin, all still true):
 - `apps.ready()` must extend `ProductPage.subpage_types` — ClimWeb hardcodes it

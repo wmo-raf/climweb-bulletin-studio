@@ -52,6 +52,10 @@
          {% if forecast_url %}data-forecast-url="{{ forecast_url }}"{% endif %}
          {% if forecast_cities_url %}data-forecast-cities-url="{{ forecast_cities_url }}"{% endif %}
          data-time-zone="{{ time_zone }}"
+         {# the studio's own settings (JSON), and whether this user may change them #}
+         data-settings-url="{% url 'bulletin_studio:settings' %}"
+         data-settings="{{ studio_settings }}"
+         {% if can_change_settings %}data-can-change-settings{% endif %}
          {# Settings > Organisation: printed above the bulletin, the accounts (JSON) at its end #}
          {% if letterhead.logo %}data-letterhead-logo="{{ letterhead.logo }}"{% endif %}
          {% if letterhead.logo_light %}data-letterhead-logo-light="{{ letterhead.logo_light }}"{% endif %}
