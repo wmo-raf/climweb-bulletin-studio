@@ -204,9 +204,10 @@ All under `/<admin path>/bulletin-studio/`, staff-only, CSRF-protected (send `X-
 
 Saving never publishes: a live issue keeps serving its published html until someone hits
 publish. A template sets the period each of its issues covers — a day, a dekad (1–10,
-11–20, 21 to the end of the month) or a month, the one that begins. "New publication"
-asks the server for the issue of a period (the current one, the next, or the one of
-another day): a draft whose "Effective from" and
+11–20, 21 to the end of the month) or a month, the one that begins. A template's "New
+issue" (or "New flash") asks the server for the issue of the current period at once; the
+studio's "New publication" for the one of a period (the current one, the next, or the one
+of another day): a draft whose "Effective from" and
 "Effective until" are that period's, titled "{template} — {period}" in the admin's
 language, its forecast maps frozen. Its html is rendered by the studio when it is
 published — until then, neither the studio nor Wagtail's own publish actions will put it

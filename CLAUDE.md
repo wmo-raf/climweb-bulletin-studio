@@ -93,7 +93,9 @@ Navigation (JS, `router.ts`): home, templates (a tree by service by default, or 
 sorted by creation, last change, name, type or service; view, filter and sort in the hash),
 a template and its issues, bulletins (filters in the hash), the editor; "New publication" opens one dialog from anywhere — an
 issue of a template for the current, next or another period, or a **one-off** bulletin or
-flash without template, from a starting layout. A one-off is a non-template page with no
+flash without template, from a starting layout. A template's own "New issue" / "New flash"
+(its row, its page, its editor) skips it and makes the current period's at once: the
+dialog shows only when that issue exists already, or to say an error. A one-off is a non-template page with no
 `source_template` and no `valid_until`: the only page whose `date` the studio may set
 (`views._date_refused`), an issue's being its period's. An issue whose template was
 deleted looks the same, and is listed "without template". The list endpoint feeds all of
