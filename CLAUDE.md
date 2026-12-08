@@ -307,7 +307,15 @@ as is (absolute: the service is not on the site), and the studio reads dates and
 from the capabilities in the browser (`src/wms.ts`), as geomanager's own viewer does —
 the five services of the dev stack send CORS headers. A service that does not would need
 a proxy. The legend is the service's LegendURL image, laid over the map (not in a
-flash). Dates: the dimension's default, else the latest not in the future; intervals are
+flash). An author picks the layer's style, in a list showing each one's legend (its
+LegendURL, else a GetLegendGraphic; `src/wmsStyles.ts`, `StylePicker.vue`, map and
+animation blocks alike), shown only for a layer with several — ECMWF often has 2 to 13,
+eStation one. Styles are inherited from parent layers and listed once per name (EFAS
+repeats "default"); the first is taken as the service's default. The chosen one is the
+template's `STYLES` parameter, so the map, the animation, the blank check and the public
+page follow it with nothing more; empty is the default style, that of every document made
+before. The legend follows the style: geomanager's own legend in colours stands for the
+default style only. Dates: the dimension's default, else the latest not in the future; intervals are
 expanded from
 their start, 60 at most. eStation declares `19810101/20261021/PT5M` for dekads, which
 says nothing of the real dates: the end only. Its capabilities take ~20 s to come back,

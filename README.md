@@ -127,8 +127,8 @@ creates product pages itself.
   a bulletin again once someone opens and saves it.
 - **Images are not reference-tracked.** Bulletins point at renditions of library images.
   Deleting an image from the library breaks every bulletin using it, without any warning.
-- **WMS dates come from the service.** The map block reads a WMS layer's dates and
-  legend from the service's capabilities, in the browser: a service without CORS headers
+- **WMS dates come from the service.** The map block reads a WMS layer's dates,
+  styles and legends from the service's capabilities, in the browser: a service without CORS headers
   cannot be read, and a slow one (eStation, ~20 s) makes the first pick wait. eStation's
   dekadal layers declare no usable list of dates, so only the latest is offered.
 - **Each flash publication adds an image** to the "Media flashes" collection: the
