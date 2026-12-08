@@ -178,3 +178,6 @@ cython_debug/
 
 # rendus de la boucle de design de la carte de prévision
 /dev/forecast/out/
+
+# jeu d'icônes météo d'essai, produit par dev/weathericons/build.py
+/dev/weathericons/meteocons/

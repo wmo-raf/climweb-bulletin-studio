@@ -1,0 +1,17 @@
+# Meteocons in place of forecastmanager's icons (yr.no's), in the dev stack only:
+#
+#   uv run dev/weathericons/build.py
+#   docker compose -f docker-compose.dev.yml -f dev/weathericons/compose.yml up -d climweb worker
+#
+# and the same `up` without this file brings yr.no's back. The web container serves
+# the SVGs (the cities block, the admin) and the PNGs (ClimWeb's home map); the worker
+# draws the forecast maps with the PNGs, read through Django's static finders.
+x-weathericons: &weathericons ./dev/weathericons/meteocons:/climweb/venv/lib/python3.10/site-packages/forecastmanager/static/forecastmanager/weathericons:ro
+
+services:
+  climweb:
+    volumes:
+      - *weathericons
+  worker:
+    volumes:
+      - *weathericons
