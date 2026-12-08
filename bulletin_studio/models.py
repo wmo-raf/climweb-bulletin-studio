@@ -93,12 +93,18 @@ class BulletinPage(ProductItemPage):
             self.slug = unique_child_slug(parent, slugify(self.title), exclude_pk=self.pk)
 
     def get_context(self, request, *args, **kwargs):
+        from .public import split_header
+        from .views import _letterhead, map_settings
+
         context = super().get_context(request, *args, **kwargs)
+        # the share and PDF buttons go between the two
+        context["header"], context["body"] = split_header(self.html)
+        # printed above the bulletin, as the studio's PDF
+        context["letterhead"] = _letterhead(request)
         # Maps hydrate client-side: the document carries the layer, the frozen date
         # and the legend, the site supplies the admin boundaries around them.
         context["has_map"] = "bs-map" in self.html
         if context["has_map"]:
-            from .views import map_settings
             context["map"] = map_settings(request)
         return context
 

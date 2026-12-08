@@ -146,8 +146,10 @@ bulletin_studio/          the Django app
   apps.py                 ready(): lets BulletinPage live under a ProductPage
   models.py               BulletinPage(ProductItemPage): doc, html, is_template
   views.py                the admin page + the JSON store the JS app talks to
+  public.py               cuts the rendered html after its header, for the buttons
   templates/…/app.html    Wagtail admin shell + mount point for the JS app
-  templates/…/bulletin_page.html   the public page: the rendered html, then share buttons
+  templates/…/bulletin_page.html   the public page: the rendered html, share and PDF
+                          buttons under its header, its print layout (the PDF)
   static/…/app/           built JS bundle (see sync-frontend.sh)
 ```
 

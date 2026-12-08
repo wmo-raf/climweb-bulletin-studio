@@ -91,8 +91,10 @@ class BulletinStoreTests(TestCase):
         page = BulletinPage.objects.get(pk=issue["id"])
         public = self.client.get(page.url)
         self.assertContains(public, "rain")
-        # ClimWeb's share buttons, under the document
+        # ClimWeb's share buttons and the PDF button: at the top, the document having
+        # no header to put them under
         self.assertContains(public, f"sharer.php?u={page.get_full_url()}")
+        self.assertRegex(public.content.decode(), r'(?s)class="bs-share".*class="[^"]*bs-pdf".*<p>rain</p>')
         # The template has no public page even if it somehow went live.
         BulletinPage.objects.filter(pk=tpl["id"]).update(live=True)
         self.assertEqual(self.client.get(BulletinPage.objects.get(pk=tpl["id"]).url).status_code, 404)

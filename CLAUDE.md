@@ -151,10 +151,27 @@ one public template, ten JSON endpoints. Anything about blocks, layout or render
 
 - `doc` — the editor's JSON, stored opaquely (no Python mirror to keep in sync)
 - `html` — what the editor rendered from it, and the **only** content the public page
-  serves. Under it, ClimWeb's share buttons (`{% share_buttons %}`, as on its news): the
-  networks are its `ONLINE_SHARE_CONFIG` setting, not the admin; not in the PDF. The
-  office's own accounts (Settings > Organisation) are in ClimWeb's footer, and at the
-  end of the PDF (below).
+  serves, at the width of ClimWeb's own pages: its `section .container` (75vw on a
+  laptop, 90vw on a phone, as its product pages), whose margins are the document's
+  (`--bs-pad: 0px` — a length, `calc()` adds it). The header that opens it spans the
+  window like ClimWeb's banners, its text on the container's line; an image, map or
+  forecast map alone on its line keeps the width the author saw in the studio (880 px,
+  centred), not the container's (`bulletin_page.html`; content.css leaves the width to
+  the host page). Right under that header, where a reader sees them without scrolling
+  past the bulletin, ClimWeb's share buttons (`{% share_buttons %}`, as on its news;
+  the networks are its `ONLINE_SHARE_CONFIG` setting, not the admin) and a PDF button;
+  at the top when the html opens with something else (a flash). The server cuts the
+  html there (`public.split_header`, the sanitizer's html being well formed), so no
+  script moves anything once the page shows. The office's own accounts (Settings >
+  Organisation) are in ClimWeb's footer, and at the end of the studio's PDF (below).
+
+  The public PDF is the browser printing that page (`print()`, ClimWeb's "Download
+  PDF" for its title): `@media print` in the template hides ClimWeb's chrome and the
+  buttons, and lays the bulletin on A4 as the studio does — the letterhead above it,
+  the header across the page, no paper margin (the main's padding, cloned on every
+  page), maps, figures, tables and cities never cut, maps stretched to their frame (no
+  redraw). Not the studio's footer band: putting it at the bottom of the last page
+  takes `print.ts`'s measure, which the public page does not load.
 
 The PDF is the browser printing the studio. Above the bulletin it prints the identity
 ClimWeb's navbar shows, from Settings > Organisation (`views._letterhead`): logo,
