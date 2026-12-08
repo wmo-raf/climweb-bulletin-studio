@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.0a5 — 2026-12-08
+
+Fifth alpha: forecasts the forecaster corrects, a studio-wide Settings section, animated
+flashes and a public page with its own PDF. Needs ClimWeb 1.1.7 or later; two migrations
+(`0007`, `0008`). Frontend: bulletin-studio-js `555a8da`.
+
+Upgrading: Settings > Forecast map is gone (`0008` drops it). A template picks its
+forecast hour itself, in the editor's Settings tab. A template keeps the hour its
+forecast blocks had; one whose blocks followed the office's default period says "No
+forecast hour chosen yet" on them, and its issues have no forecast until it is chosen.
+
+- Forecast: the document's, no longer each block's. A template picks one of
+  forecastmanager's hours and names it for its readers ("Afternoon" rather than 14:00);
+  each issue freezes the forecast of the published hour nearest to it, for each day its
+  blocks show. The forecaster corrects a city's condition among the site's, once for the
+  map and the city table; the office's stays noted, to put it back, and is never
+  overwritten in forecastmanager. The map is drawn from the issue's rows, corrections
+  included ("Update the map", and always before publishing), in about a second, its
+  date in the admin's language. Nothing is drawn after each forecast pull any more.
+- Settings, a section of the studio for the whole site: the basemap new maps take, the
+  colours of the city forecasts' temperatures. Changing them takes "Can change Bulletin
+  Studio settings" (superusers, and the groups given it); the others read them.
+- Public page: at the width of ClimWeb's own pages, its header across the window, the
+  share buttons and a PDF button right under it. The PDF prints the bulletin on A4 under
+  the organisation's letterhead.
+- The studio's PDF: the organisation's letterhead above the bulletin, and a footer band
+  at the bottom of its last page with its name, the site and its social accounts.
+- Templates: a tree by service by default, or a list sorted by creation, change, name,
+  type or service; each row shows its sector's icon and its product's image. A
+  template's "New issue" makes the current period's at once.
+- Bulletin header: a photo of its service or product under its colour, or no colour.
+- Maps: the author picks the basemap among ClimWeb's home map's, and a WMS layer's
+  style, each shown with its legend.
+- Social media flashes: one starter per medium (satellite image, satellite animation,
+  map, table, custom image, forecast map); a Settings tab for the organisation's logo
+  and flag on the image; an animation block, a layer's latest dates exported as an
+  animated GIF, which the public page serves as is.
+- The palette's forecast blocks are "City forecast (Map)" and "City forecast (Table)".
+- API: each page's product image, sector and creation date, a header's possible photos,
+  the map picker's categories, the studio's settings (`api/settings/`); `api/forecast/`
+  draws a map from the rows it is sent.
+
 ## 0.1.0a4 — 2026-11-25
 
 Fixes 0.1.0a3. Needs ClimWeb 1.1.7 or later, no migration. Frontend:
