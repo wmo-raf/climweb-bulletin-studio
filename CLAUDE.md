@@ -527,7 +527,12 @@ CSS trap: Tailwind 4 puts its utilities in `@layer utilities`, and any **unlayer
 (wagtail's `core.css`) beats a layered one whatever the specificity. The app's
 `src/style.css` therefore imports `tailwindcss/utilities.css` outside the layer. The
 preflight stays layered, so wagtail's own element rules survive it: its `h1` keeps a
-bottom margin (the flash header resets it).
+bottom margin (the flash header resets it). Its `select` (19 px, 42 px high at least, an
+arrow drawn 18 px from the top), and ClimWeb's `admin.css` capping it at 50vw: style.css
+resets them under `:where(#bulletin-studio-app) select`, still the specificity of
+`select`, so the reset wins by order (the app's sheet comes after) and a component's
+utilities still win over it. Wagtail's `select:hover` and `select[disabled]` (0-1-1)
+beat utilities: the app restates both at that specificity.
 
 Naming: repo and distribution `climweb-bulletin-studio` (`wmo-raf/`), as
 `climweb-dataset-helper`; module and app label `bulletin_studio`, admin url
