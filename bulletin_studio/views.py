@@ -692,45 +692,42 @@ def images(request):
 @require_admin_access
 @require_http_methods(["GET", "POST"])
 def forecast(request):
-    """The forecast maps for the forecast block. GET lists what is drawn from `date`
-    (today by default); POST promotes one into the library, and the block freezes the
-    image it gets back in the issue. Only on a meteorological ClimWeb."""
+    """The forecast around the studio's blocks. GET: the site's day, forecastmanager's
+    hours and conditions. POST draws the map of rows as the studio shows them,
+    corrections included - {date, label, rows, preset?, promote?}: a template's
+    preview comes back as a data url, an issue's map (`promote`) as a library image,
+    which the block freezes. Only on a meteorological ClimWeb."""
     if not apps.is_installed("forecastmanager"):
         raise Http404
     from .forecast import library
 
     if request.method == "GET":
-        try:
-            day = date.fromisoformat(request.GET["date"]) if request.GET.get("date") else None
-        except ValueError:
-            return JsonResponse({"error": "date must be YYYY-MM-DD"}, status=400)
-        return JsonResponse(library.available(day))
+        return JsonResponse(library.options())
 
-    if not request.user.has_perm("wagtailimages.add_image"):
-        return JsonResponse({"error": "not allowed to add images"}, status=403)
     try:
         data = json.loads(request.body or b"{}")
         day = date.fromisoformat(data["date"])
-        period = time.fromisoformat(data["period"])
-        preset = data.get("preset", library.DAILY_PRESETS[0])
+        label = str(data.get("label") or "")[:100]
+        rows, preset, promote = data["rows"], data.get("preset", library.PRESETS[0]), bool(data.get("promote"))
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, ValueError, AttributeError):
-        return JsonResponse({"error": "expected {date: YYYY-MM-DD, period: HH:MM}"}, status=400)
-    if preset not in library.DAILY_PRESETS:  # also keeps it out of the file path
-        return JsonResponse({"error": f"preset must be one of {', '.join(library.DAILY_PRESETS)}"},
-                            status=400)
-    promoted = library.promote(day, period, preset, user=request.user)
-    if promoted is None:
-        return JsonResponse({"error": "no forecast map for this date and period"}, status=404)
-    image, details = promoted
-    return JsonResponse({**_image(image), **details})
+        return JsonResponse({"error": "expected {date: YYYY-MM-DD, label, rows: [...]}"}, status=400)
+    if promote and not request.user.has_perm("wagtailimages.add_image"):
+        return JsonResponse({"error": "not allowed to add images"}, status=403)
+    try:
+        png = library.draw(day, label, rows, preset)
+    except ValueError as exc:  # rows not a list, unknown preset, no country boundary
+        return JsonResponse({"error": str(exc)}, status=400)
+    if not promote:
+        return JsonResponse({"url": library.data_url(png)})
+    return JsonResponse(_image(library.promote(png, day, label, user=request.user)))
 
 
 @require_admin_access
 @require_http_methods(["GET"])
 def forecast_cities(request):
-    """The city forecasts of one date and period, for the city forecast block: the rows
-    an issue freezes (`table`, null while nothing is published for that slot), and
-    every city, for the block's choice of cities. Only on a meteorological ClimWeb."""
+    """The city forecasts of one date at the published hour nearest to `period`: the
+    rows an issue freezes (`table`, null while nothing is published that day), and
+    every city, for the city forecast block's choice. Only on a meteorological ClimWeb."""
     if not apps.is_installed("forecastmanager"):
         raise Http404
     from .forecast import cities

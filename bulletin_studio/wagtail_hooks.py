@@ -1,10 +1,8 @@
-import logging
 import re
 from importlib.metadata import PackageNotFoundError, version
 
 from django.contrib import messages
 from django.contrib.auth.models import Permission
-from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import include, path, reverse
 from django.utils.text import format_lazy
@@ -15,8 +13,6 @@ from wagtail.models import Page
 
 from . import urls as bulletin_studio_urls
 from .models import BulletinPage
-
-logger = logging.getLogger(__name__)
 
 
 @hooks.register("register_admin_urls")
@@ -87,30 +83,3 @@ def keep_unrendered_bulletins_offline(request, action_type, objects, action_clas
     if action_type == "publish" and any(_unrendered(obj) for obj in objects):
         messages.error(request, UNRENDERED)
         return redirect(getattr(action_class_instance, "next_url", None) or "wagtailadmin_explore_root")
-
-
-# forecastmanager fires these after writing forecasts: the yr pull (not Open-Meteo's)
-# and the admin form. Nothing fires them on a site without forecastmanager.
-@hooks.register("after_generate_forecast")
-def render_forecast_maps_after_pull(forecast_pks):
-    _queue_forecast_maps()
-
-
-@hooks.register("after_forecast_add_from_form")
-def render_forecast_maps_after_form():
-    _queue_forecast_maps()
-
-
-def _queue_forecast_maps():
-    """Queue the render, never run it here: the pull hook runs inside ClimWeb's
-    forecast task, under its 30-minute lock. And never fail it: the forecast is
-    already committed, a broker hiccup only costs this round of maps."""
-    from .tasks import render_daily_forecast_maps
-
-    def send():
-        try:
-            render_daily_forecast_maps.delay()
-        except Exception:
-            logger.exception("Forecast map: could not queue the render")
-
-    transaction.on_commit(send)

@@ -1,7 +1,6 @@
 """An issue made on the server from a template: a draft of one period of the
 template's cadence, its forecast maps frozen, kept offline until the studio has
 rendered it."""
-import hashlib
 import io
 import json
 import tempfile
@@ -12,8 +11,6 @@ from unittest import mock, skipUnless
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
@@ -23,7 +20,7 @@ from django.utils import timezone
 from PIL import Image as PILImage
 from wagtail import hooks
 from wagtail.images import get_image_model
-from wagtail.models import Page, Revision, Site
+from wagtail.models import Page, Revision
 from wagtail.users.models import UserProfile
 
 from climweb.base.models.snippets import Product, ServiceCategory
@@ -39,6 +36,7 @@ DAY = date(2026, 10, 5)
 
 class IssueTestCase(TestCase):
     blocks = []
+    forecast = None
 
     def setUp(self):
         # Straight under the root: ClimWeb main cannot create a HomePage in a test
@@ -54,7 +52,8 @@ class IssueTestCase(TestCase):
         self.admin = get_user_model().objects.create_superuser("admin", "a@example.com", "pw")
         self.client.force_login(self.admin)
         self.template = self.post(reverse("bulletin_studio:bulletins"), {
-            "title": "Daily weather", "doc": {"blocks": self.blocks}, "html": "", "isTemplate": True,
+            "title": "Daily weather", "html": "", "isTemplate": True,
+            "doc": {"blocks": self.blocks, **({"forecast": self.forecast} if self.forecast else {})},
             "parent": product.pk}).json()
 
     def post(self, url, body):
@@ -521,90 +520,89 @@ class OneOffTests(IssueTestCase):
 
 @skipUnless(apps.is_installed("forecastmanager"), "forecastmanager is not installed")
 class ForecastIssueTests(IssueTestCase):
-    def forecast(self, **recipe):
-        return {"id": "f", "type": "forecast", "period": "06:00", "preset": "bulletin", "dayOffset": 0,
-                "date": None, "src": None, "imageId": None, "version": None, "periodLabel": "",
-                "alt": "", "caption": "", **recipe}
+    """The forecast of the template's hour, frozen once per day its blocks show, and
+    each forecast map drawn from it."""
+    forecast = {"period": "06:00", "label": "Matin", "days": {"0": "a template freezes nothing"}}
+
+    def map(self, **recipe):
+        return {"id": "f", "type": "forecast", "preset": "bulletin", "dayOffset": 0,
+                "src": None, "imageId": None, "drawn": None, "alt": "", "caption": "", **recipe}
+
+    def cities(self, **recipe):
+        return {"id": "g", "type": "cities", "dayOffset": 0, "cities": ["ouagadougou"], "columns": 2, **recipe}
 
     def setUp(self):
-        from forecastmanager.forecast_settings import ForecastPeriod, ForecastSetting
-
-        from .forecast.models import ForecastMapSettings
-        from .forecast.snapshots import snapshot_name
-        from .forecast.test_library import png
+        from .forecast.test_cities import publish_city_forecasts
+        from .forecast.test_library import add_country
 
         self.blocks = [
-            {"id": "c", "type": "columns", "ratios": [1], "columns": [[self.forecast()]]},
-            self.forecast(dayOffset=1, period=None),  # nothing drawn for the 6th yet
-            self.forecast(preset="../../secrets"),
-            self.forecast(src="/media/stale.png", imageId=99, version="old"),
+            {"id": "c", "type": "columns", "ratios": [1], "columns": [[self.map()]]},
+            self.map(dayOffset=1),  # nothing published for the 6th yet
+            self.map(preset="../../secrets"),
+            self.map(src="/media/stale.png", imageId=99, drawn="old"),
+            # as blocks held the forecast before the document did
+            self.cities(period="06:00", rows=[{"slug": "ouagadougou"}], version="old"),
         ]
-        site = Site.objects.get(is_default_site=True)
-        ForecastPeriod.objects.create(parent=ForecastSetting.for_site(site),
-                                      forecast_effective_time=time(6), label="Journalière")
-        settings = ForecastMapSettings.for_site(site)
-        settings.periods = ["06:00"]
-        settings.save()
-
+        publish_city_forecasts()
+        add_country()
         media = tempfile.TemporaryDirectory()
         self.addCleanup(media.cleanup)
         media_root = override_settings(MEDIA_ROOT=media.name)
         media_root.enable()
         self.addCleanup(media_root.disable)
-        self.png = png("red")
-        default_storage.save(snapshot_name(DAY, time(6), "bulletin", "png"), ContentFile(self.png))
         super().setUp()
 
-    def test_the_issue_freezes_the_maps_of_its_date(self):
-        blocks = self.new_issue({"date": "2026-10-05"}).json()["doc"]["blocks"]
-        in_column, next_day, bad_preset, stale = blocks[0]["columns"][0][0], blocks[1], blocks[2], blocks[3]
+    def save(self, doc):
+        """The template's document as the studio saves it: an issue copies its latest revision."""
+        url = reverse("bulletin_studio:bulletin", args=[self.template["id"]])
+        response = self.client.put(url, json.dumps({"title": "Daily weather", "doc": doc, "html": "",
+                                                    "isTemplate": True}), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
 
-        self.assertEqual((in_column["date"], in_column["period"], in_column["periodLabel"]),
-                         ("2026-10-05", "06:00", "Journalière"))
-        self.assertEqual(in_column["version"], hashlib.sha1(self.png).hexdigest())
+    def test_the_issue_freezes_the_forecast_of_its_date(self):
+        from .forecast.cities import table
+        from .issues import signature
+
+        doc = self.new_issue({"date": "2026-10-05"}).json()["doc"]
+        expected = table(DAY, time(6))
+        self.assertEqual(doc["forecast"]["period"], "06:00")
+        self.assertEqual(doc["forecast"]["label"], "Matin")
+        self.assertEqual(list(doc["forecast"]["days"]), ["0"], "nothing published for the 6th")
+        self.assertEqual(doc["forecast"]["days"]["0"], {key: expected[key] for key in (
+            "date", "period", "periodLabel", "units", "rows", "version")}, "every city's row: the studio picks")
+
+        blocks = doc["blocks"]
+        in_column, next_day, bad_preset, stale, cities = blocks[0]["columns"][0][0], *blocks[1:]
         self.assertTrue(in_column["src"].startswith("/media/images/"), "a rendition of the library image")
-        self.assertTrue(in_column["imageId"])
-
+        image = get_image_model().objects.get(pk=in_column["imageId"])
+        self.assertEqual(image.title, "Forecast map — 2026-10-05 — Matin", "the template's name of the hour")
+        self.assertEqual(in_column["drawn"], signature(doc["forecast"]["days"]["0"], "Matin"))
+        self.assertEqual(in_column["drawn"], f"{expected['version']}|Matin|", "no correction yet")
+        self.assertEqual((stale["src"], stale["imageId"]), (in_column["src"], in_column["imageId"]),
+                         "never what the template carried; the same day, the same image")
         for empty in (next_day, bad_preset):
-            self.assertIsNone(empty["src"])
-        self.assertEqual(next_day["period"], "06:00", "the office's first period, made explicit")
-        self.assertEqual(stale["src"], in_column["src"], "never what the template carried")
-        self.assertEqual(stale["imageId"], in_column["imageId"], "the same version, the same image")
+            self.assertEqual((empty["src"], empty["imageId"], empty["drawn"]), (None, None, None))
+        self.assertEqual(cities, self.cities(), "the forecast is the document's now")
 
         template = BulletinPage.objects.get(pk=self.template["id"])
         self.assertEqual(template.doc["blocks"][3]["src"], "/media/stale.png", "the template is untouched")
 
+    def test_the_nearest_hour_and_the_offices_name(self):
+        self.save({"blocks": [self.map()], "forecast": {"period": "14:00", "label": ""}})
+        doc = self.new_issue({"date": "2026-10-05"}).json()["doc"]
+        self.assertEqual(doc["forecast"]["period"], "14:00", "the template's hour")
+        self.assertEqual(doc["forecast"]["days"]["0"]["period"], "06:00", "the nearest published")
+        image = get_image_model().objects.get(pk=doc["blocks"][0]["imageId"])
+        self.assertEqual(image.title, "Forecast map — 2026-10-05 — Journalière")
 
-@skipUnless(apps.is_installed("forecastmanager"), "forecastmanager is not installed")
-class CityForecastIssueTests(IssueTestCase):
-    def cities(self, **recipe):
-        return {"id": "g", "type": "cities", "period": "06:00", "dayOffset": 0,
-                "cities": ["ouagadougou"], "columns": 2, "date": None, "periodLabel": "",
-                "units": None, "rows": None, "version": None, **recipe}
+    def test_a_template_made_before_the_document_had_an_hour(self):
+        self.save({"blocks": [self.cities(period="06:00")]})
+        doc = self.new_issue({"date": "2026-10-05"}).json()["doc"]
+        self.assertEqual((doc["forecast"]["period"], doc["forecast"]["label"]), ("06:00", ""))
+        self.assertIn("0", doc["forecast"]["days"])
 
-    def setUp(self):
-        from .forecast.test_cities import publish_city_forecasts
-
-        publish_city_forecasts()
-        self.blocks = [
-            {"id": "c", "type": "columns", "ratios": [1], "columns": [[self.cities()]]},
-            self.cities(dayOffset=1, period=None),  # nothing published for the 6th yet
-            self.cities(rows=[{"slug": "ouagadougou", "name": "Ouagadougou"}], version="old"),
-        ]
-        super().setUp()
-
-    def test_the_issue_freezes_the_forecast_of_its_date(self):
-        from .forecast.cities import table
-
-        blocks = self.new_issue({"date": "2026-10-05"}).json()["doc"]["blocks"]
-        in_column, next_day, stale = blocks[0]["columns"][0][0], blocks[1], blocks[2]
-
-        expected = table(DAY, time(6))
-        self.assertEqual((in_column["date"], in_column["periodLabel"], in_column["version"]),
-                         ("2026-10-05", "Journalière", expected["version"]))
-        self.assertEqual(in_column["rows"], expected["rows"], "every city's row: the studio picks")
-        self.assertEqual(in_column["cities"], ["ouagadougou"], "the template's choice, untouched")
-        self.assertEqual(stale["rows"], expected["rows"], "never what the template carried")
-
-        self.assertIsNone(next_day["rows"])
-        self.assertEqual(next_day["period"], "06:00", "the office's first period, made explicit")
+    def test_no_hour_no_forecast(self):
+        self.save({"blocks": [self.map()]})
+        doc = self.new_issue({"date": "2026-10-05"}).json()["doc"]
+        self.assertEqual(doc["forecast"], {"period": None, "label": "", "days": {}})
+        self.assertIsNone(doc["blocks"][0]["src"])

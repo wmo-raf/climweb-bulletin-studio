@@ -127,7 +127,3 @@ class StudioSettings(BaseGenericSetting):
 
     class Meta:
         verbose_name = _("Bulletin Studio settings")
-
-
-# Per-site setting of the forecast map; lives with the rest of the forecast code.
-from .forecast.models import ForecastMapSettings  # noqa: E402, F401

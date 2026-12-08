@@ -1,5 +1,6 @@
-"""The city forecasts the city forecast block freezes: published forecasts only, every
-value as stored, and the API the block reads them through."""
+"""The city forecasts an issue freezes: published forecasts only, at the published hour
+nearest to the template's, every value as stored, and the API the studio reads them
+through."""
 from datetime import date, time
 from unittest import mock, skipUnless
 
@@ -15,22 +16,18 @@ DAY = date(2026, 10, 5)
 
 def publish_city_forecasts():
     """Burkina Faso at 06:00 on DAY: two cities published, one the office left half
-    empty, a third city with no forecast at all, and a draft at noon."""
+    empty, a third city with no forecast at all, and a draft at noon. Two conditions."""
     from forecastmanager.forecast_settings import (ForecastDataParameters, ForecastPeriod,
                                                    ForecastSetting, WeatherCondition)
     from forecastmanager.models import City, CityForecast, DataValue, Forecast
-
-    from bulletin_studio.forecast.models import ForecastMapSettings
 
     site = Site.objects.get(is_default_site=True)
     fs = ForecastSetting.for_site(site)
     daily = ForecastPeriod.objects.create(parent=fs, forecast_effective_time=time(6), label="Journalière")
     noon = ForecastPeriod.objects.create(parent=fs, forecast_effective_time=time(12), label="12:00")
-    settings = ForecastMapSettings.for_site(site)
-    settings.periods = ["06:00"]
-    settings.save()
 
-    sunny = WeatherCondition.objects.create(parent=fs, symbol="clearsky_day", label="Clear sky")
+    sunny = WeatherCondition.objects.create(parent=fs, symbol="clearsky_day", label="Clear sky", sort_order=1)
+    WeatherCondition.objects.create(parent=fs, symbol="rain", label="Rain", sort_order=0)
     params = {name: ForecastDataParameters.objects.create(parent=fs, parameter=name, name=name,
                                                           parameter_type="numeric", parameter_unit=unit)
               for name, unit in (("air_temperature_min", None), ("air_temperature_max", None),
@@ -72,13 +69,42 @@ class CityForecastTests(TestCase):
                          "the office's unit, else forecastmanager's default")
         bobo, ouaga = found["rows"]
         self.assertEqual(ouaga, {
-            "slug": "ouagadougou", "name": "Ouagadougou",
+            "slug": "ouagadougou", "name": "Ouagadougou", "symbol": "clearsky_day",
             "icon": "/static/forecastmanager/weathericons/clearsky_day.svg", "condition": "Clear sky",
             "tmax": 35.6, "tmin": 24.4, "temp": None, "wind": 20.0, "windDir": 225.0,
         })
-        self.assertEqual((bobo["icon"], bobo["tmax"], bobo["tmin"], bobo["wind"]), (None, 33.0, None, None))
-        self.assertIsNone(table(DAY, time(12)), "a draft is not shown")
+        self.assertEqual((bobo["symbol"], bobo["icon"], bobo["tmax"], bobo["tmin"], bobo["wind"]),
+                         (None, None, 33.0, None, None))
+        self.assertEqual(table(DAY, time(12))["period"], "06:00", "a draft is not shown: the nearest hour is")
         self.assertIsNone(table(date(2026, 10, 6), time(6)))
+
+    def test_the_nearest_published_hour(self):
+        from forecastmanager.forecast_settings import ForecastPeriod
+        from forecastmanager.models import City, CityForecast, Forecast
+
+        from bulletin_studio.forecast.cities import nearest_hour
+
+        self.assertEqual(nearest_hour(DAY, time(14)), time(6), "the only one published")
+        self.assertIsNone(nearest_hour(date(2026, 10, 6), time(6)))
+        for hour in (9, 15, 18):
+            period = ForecastPeriod.objects.create(parent=ForecastPeriod.objects.first().parent,
+                                                   forecast_effective_time=time(hour), label=f"{hour}:00")
+            forecast = Forecast.objects.create(forecast_date=DAY, effective_period=period,
+                                               status=Forecast.STATUS_PUBLISHED)
+            if hour != 18:  # a forecast with no city in it reads as nothing
+                CityForecast.objects.create(parent=forecast, city=City.objects.first())
+        self.assertEqual(nearest_hour(DAY, time(14)), time(15))
+        self.assertEqual(nearest_hour(DAY, time(12)), time(9), "the earlier of two as near")
+        self.assertEqual(nearest_hour(DAY, time(23)), time(15))
+
+    def test_conditions_are_the_sites_in_its_order(self):
+        from bulletin_studio.forecast.cities import conditions
+
+        self.assertEqual(conditions(), [
+            {"symbol": "rain", "label": "Rain", "icon": "/static/forecastmanager/weathericons/rain.svg"},
+            {"symbol": "clearsky_day", "label": "Clear sky",
+             "icon": "/static/forecastmanager/weathericons/clearsky_day.svg"},
+        ])
 
     def test_the_version_follows_the_values(self):
         from forecastmanager.models import DataValue

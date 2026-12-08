@@ -37,19 +37,25 @@ issue covers: the one that begins, so the dekadal of the 11th is the outlook of 
 the 20th. No "previous period" mode and no weekly cadence: not needed yet.
 
 Issues are made on the server (`issues.create_issue`, behind "New bulletin" and the draft
-task) for the period containing a day: the template's `doc` copied, its forecast and city
-forecast blocks frozen from the period's first day (`dayOffset` counts from it), the page
+task) for the period containing a day: the template's `doc` copied, its forecast frozen
+from the period's first day (`doc.forecast.days`, one per `dayOffset` its blocks show) and
+its forecast maps drawn from it, the page
 `date` ("Effective from") and `valid_until` ("Effective until", None for a single day) set
 to the period, `cadence` copied, and `html` left empty. The title is "{template} —
 {period}" from Django's own date formats (a range repeats month and year: "1–10 octobre"
 would need rules per language). Only the studio renders html; it does on every publish.
-The data of these two blocks and how columns nest blocks are the only parts of the block
-schema Python knows.
+The forecast (`doc.forecast`, and the two blocks reading it) and how columns nest blocks
+are the only parts of the document Python knows.
 
-Dates follow the **admin's** language, not the site's: the title in the views through
+Dates follow the **admin's** language, not the site's: the title and the date written on
+the forecast map in the views through
 Wagtail's `require_admin_access` (the user's preferred language), in the draft task the
 preferred language of whoever last saved the template (`author_language`, from the latest
-revision's user — hence `save_revision(user=request.user)`). The studio formats its own
+revision's user — hence `save_revision(user=request.user)`). Both with ClimWeb's own
+formats and catalog ("8 Décembre 2026", capital included); the map's in figures for a
+right-to-left language (`snapshots.map_date`): cairosvg does no text shaping, and writes
+Arabic backwards in separate letters — the template's name of the hour and the city names
+alike, which nothing works around yet. The studio formats its own
 dates in the admin's language too: the "issue date" blocks, and the inserted dates
 (`{start}`, `{end}`, `{period}`, `{previous}`, `{published}`, `{number}` in the banner's
 eyebrow, title, subtitle and badges, and in image captions), which the document keeps as
@@ -362,35 +368,51 @@ that failed. The editor says which it is, on the map: loading (after 0.8 s), ref
 tile error; maplibre stays silent on a 404), or empty, from one GetMap of the whole view
 whose pixels are all transparent (`wms.isBlank`).
 
-Forecast map (`bulletin_studio/forecast/`, in progress — plan in
-`../weather-forecast-snapshot/PLAN.md`): the second exception to "thin". A country map of
-forecastmanager's city forecasts, drawn on the server (SVG by hand, PNG through
-cairosvg) because it is composed without a browser, after each forecast pull. It is not a
-second layout engine: it draws one image, which the editor consumes like any other. The
-values are the national met office's, displayed as stored — never aggregated or
-recomputed. `forecast/render.py` is pure (no Django, no file paths); fixtures and the
-design-loop script live in `dev/forecast/`, outside the package, so they never ship.
+Forecast map (`bulletin_studio/forecast/`): the second exception to "thin". A country
+map of forecastmanager's city forecasts, drawn on the server (SVG by hand, PNG through
+cairosvg) because the draft task composes it without a browser. It is not a second layout
+engine: it draws one image, which the editor consumes like any other. The values are the
+national met office's, displayed as stored — never aggregated or recomputed; only its
+forecaster corrects them, by hand (below). `forecast/render.py` is pure (no Django, no
+file paths); fixtures and the design-loop script live in `dev/forecast/`, outside the
+package, so they never ship. forecastmanager is optional in ClimWeb (`IS_METEOROLOGICAL`):
+import it lazily, never at the top of a module the app loads.
 
-The trigger: forecastmanager's Wagtail hooks `after_generate_forecast` (yr pulls only —
-Open-Meteo, the grid editor and the API fire nothing) and `after_forecast_add_from_form`
-queue the Celery task `render_daily_forecast_maps` on commit; it draws the periods set in
-Settings > Forecast map (`ForecastMapSettings`, stored as "HH:MM", not as FKs — a
-migration depending on forecastmanager would break a ClimWeb without it), today to
-`days_ahead`, into `media/forecast_snapshots/`. forecastmanager is optional in ClimWeb
-(`IS_METEOROLOGICAL`): import it lazily, never at the top of a module the app loads.
+The forecast is the document's (`doc.forecast`, `forecast.ts`), not each block's: the
+template picks **an hour** among forecastmanager's periods (`period`, "HH:MM" — a
+provider may give 24 a day) and **names it** (`label`, "Après-midi": 14:00 is only where
+the data comes from; empty, forecastmanager's label), in the editor's Settings tab
+(`ForecastSettings.vue`, shown when the document has a forecast or city forecast block —
+a "forecast" flag would only repeat that). An issue freezes, per day its blocks show
+(`days["0"]`, `days["1"]`…), the published forecast of the hour **nearest** to the
+template's (`cities.nearest_hour`: yr is hourly for today only, then every 3 hours, then
+6 — 14:00 reads 15:00 the day after tomorrow, and the panel says so): the rows of every
+city, as `cities.table` gives them. The map and the city grid of a day both show those
+rows, so the forecaster corrects a city's condition once, in that panel, among the
+site's `WeatherCondition`s: the grid follows at once (JS), the original stays in the row
+(`office`, "back to the office's"), and "Update" after the office republishes keeps the
+corrections (`refreshed`). Corrections stay in the bulletin, never written back to
+forecastmanager: the site's forecast pages are the office's.
 
-That file is the latest render, rewritten on each pull: a bulletin references a frozen
-copy instead. `forecast/library.py` promotes the map into the Wagtail library (collection
-"Forecast maps"), once per version. The version is the PNG's sha1, which Wagtail already
-stores as `file_hash`, so there is no model of our own. `api/forecast/` lists the maps
-drawn (GET) and promotes one (POST); `data-forecast-url` reaches the JS only when
-forecastmanager is installed.
+The map is drawn from those rows, not from the database: `POST api/forecast/` takes them
+as the studio shows them ({date, label, rows}), keeps what it can check (a city of the
+site for its name and position, a condition of the site, numbers) and draws. A template's
+preview comes back as a data url, kept nowhere; an issue's map (`promote`) goes into the
+library (collection "Forecast maps"), once per version — the PNG's sha1, which Wagtail
+stores as `file_hash`, so no model of our own. A forecast block records what its map was
+drawn from (`drawn`: the forecast's version, the name, the corrections — `signature`,
+the same string in `issues.py` and `forecast.ts`): a map that no longer shows its rows
+offers "Update the map", and publishing redraws it first. The boundaries are simplified
+once per process (`snapshots.base`, keyed on the AdminBoundary rows): a map is ~1 s
+instead of ~4.5. Nothing is drawn on each pull any more: with free hours it would be 24
+× 7 maps per pull, and the template's hour replaced the old "Settings > Forecast map".
+`data-forecast-url` reaches the JS only when forecastmanager is installed.
 
 City forecasts (the `cities` block): the same forecast as a grid of cities — icon,
 max/min, wind arrow, compass point and speed — laid out by the JS as HTML, not drawn by
 the server. `forecast/cities.py` reads the slot as stored (`forecast_collection`, the
-map's query) and `api/forecast/cities/?date=&period=` serves it; an issue copies the rows
-of **every** city into its `doc` (`version`: sha1 of the values, for "Update"), and the
+map's query) and `api/forecast/cities/?date=&period=` serves it at the nearest hour; the
+rows are the document's (`version`: sha1 of the values, for "Update"), and the
 choice and order of cities (`cities`, slugs, null = all) apply when the studio renders,
 so Python never filters. Icons are referenced by their unhashed static path
 (`/static/forecastmanager/weathericons/<symbol>.svg`): a hashed name would change with
@@ -494,10 +516,12 @@ docker compose -f docker-compose.dev.yml exec climweb \
   /climweb/web/src/climweb/manage.py render_forecast_snapshot --date 2026-10-05 --period 06:00
 ```
 
+That command is for design work only: the studio draws an issue's map from its own rows.
 A pull only returns hours to come: on a fresh database, today's early periods do not
-exist; once written by earlier pulls, a past period stays as it was last pulled. To get a
-map for today anyway, `manage.py shell < dev/forecast/fill_today.py` copies the nearest
-later forecast of each daily period onto today (test data) and redraws.
+exist (an issue reads the nearest later hour); once written by earlier pulls, a past
+period stays as it was last pulled. To get the templates' own hours for today anyway,
+`manage.py shell < dev/forecast/fill_today.py` copies the nearest later forecast of each
+onto today (test data).
 
 CSS trap: Tailwind 4 puts its utilities in `@layer utilities`, and any **unlayered** rule
 (wagtail's `core.css`) beats a layered one whatever the specificity. The app's

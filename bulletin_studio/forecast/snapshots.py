@@ -1,15 +1,20 @@
-"""From the database to files: the forecast map of one date and period, drawn by
-`render` and stored in the media storage.
+"""From the database to a PNG: the forecast map, drawn by `render` on the site's
+boundaries. The studio draws an issue's map from the rows it froze (`library.draw`);
+the command `render_forecast_snapshot` draws a slot of the database into the media
+storage, for design work.
 
 The values are drawn as forecastmanager stores them - published forecasts only, never
-recomputed: they are the national met office's.
+recomputed: they are the national met office's (or its forecaster's, corrected in the
+studio).
 
 Import this module lazily: forecastmanager is only installed on meteorological
 ClimWeb sites (IS_METEOROLOGICAL), and bulletin_studio must start without it.
 """
+import dataclasses
 import json
 import logging
-from datetime import datetime, timedelta
+import re
+from datetime import date
 from functools import reduce
 
 import cairosvg
@@ -17,17 +22,18 @@ from adminboundarymanager.models import AdminBoundary
 from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.utils import timezone
+from django.db.models import Count, Max
+from django.utils import translation
+from django.utils.formats import date_format
 from forecastmanager.models import CityForecast, Forecast
-from wagtail.models import Site
 
 from . import render
 
 logger = logging.getLogger(__name__)
 
 MEDIA_DIR = "forecast_snapshots"
-# What is drawn after each pull; the other presets only through the command.
-DAILY_PRESETS = ("bulletin",)
+# the marks Arabic formats put around the slashes: cairosvg would draw them as boxes
+BIDI_MARKS = re.compile("[\u061c\u200e\u200f]")
 
 
 def forecast_collection(date, period_time):
@@ -86,18 +92,54 @@ def icon_href(condition):
     return render.data_uri(path, "image/png") if path else None
 
 
-def render_snapshot(date, period_time, preset="bulletin", settings=None):
-    """(svg, png) of the map, or None when nothing is published for that slot."""
+# The Base of the site's map, per preset and settings: simplifying the boundaries takes
+# seconds, and they change only when an administrator loads new ones. One per process.
+_bases = {}
+
+
+def base(preset, st):
+    """The Base of the site's map (`render.base_layer`), kept while the boundaries stay
+    the same. ValueError without a country boundary."""
+    st_key = json.dumps(dataclasses.asdict(st), sort_keys=True, default=str)
+    stamp = tuple(AdminBoundary.objects.aggregate(n=Count("pk"), last=Max("pk")).values())
+    key = (preset, st_key, stamp)
+    found = _bases.get(key)
+    if found is None:
+        admin0, levels = boundaries(st.detail_level)
+        if admin0 is None:
+            raise ValueError("No country boundary (adminboundarymanager level 0) to draw the map on.")
+        found = render.base_layer(admin0, levels, render.PRESETS[preset], st)
+        if len(_bases) > 8:  # boundaries reloaded, settings changed: forget the old ones
+            _bases.clear()
+        _bases[key] = found
+    return found
+
+
+def map_date(day):
+    """The date as the map writes it: ClimWeb's own format in the active language, as
+    the issues' titles - the admin's in the views (Wagtail's require_admin_access), the
+    template author's in the draft task (`issues.author_language`). In figures for a
+    right-to-left language: cairosvg neither joins nor reorders Arabic letters (it does
+    no text shaping), and would write the month backwards, in separate letters."""
+    if translation.get_language_bidi():
+        return BIDI_MARKS.sub("", date_format(day, "SHORT_DATE_FORMAT"))
+    return date_format(day, "DATE_FORMAT")
+
+
+def render_collection(fc, preset="bulletin", settings=None):
+    """(svg, png) of the map of a forecast FeatureCollection, on the site's boundaries."""
     st = settings or render.Settings()
-    fc = forecast_collection(date, period_time)
-    if fc is None:
-        return None
-    admin0, levels = boundaries(st.detail_level)
-    if admin0 is None:
-        raise ValueError("No country boundary (adminboundarymanager level 0) to draw the map on.")
-    svg = render.build_svg(render.filter_cities(fc, st.featured_cities), admin0, levels,
-                           render.PRESETS[preset], st, icon=icon_href)
+    svg = render.build_svg(render.filter_cities(fc, st.featured_cities), None, None,
+                           render.PRESETS[preset], st, icon=icon_href, base=base(preset, st),
+                           date_text=map_date(date.fromisoformat(fc["date"])))
     return svg, cairosvg.svg2png(bytestring=svg.encode())
+
+
+def render_snapshot(date, period_time, preset="bulletin", settings=None):
+    """(svg, png) of the map of a slot of the database, or None when nothing is
+    published for it."""
+    fc = forecast_collection(date, period_time)
+    return None if fc is None else render_collection(fc, preset, settings)
 
 
 def snapshot_name(date, period_time, preset, ext):
@@ -117,27 +159,3 @@ def write_snapshot(date, period_time, preset="bulletin", settings=None):
             default_storage.delete(name)
         default_storage.save(name, ContentFile(content))
     return snapshot_name(date, period_time, preset, "png")
-
-
-def render_daily(today=None):
-    """The maps of the periods the office set as the forecast of the day, from today
-    to `days_ahead` days later - what runs after each forecast pull. A slot with
-    nothing published is skipped: a past period a fresh pull never wrote, a day the
-    office has not issued yet. Returns the stored PNG names."""
-    from .models import ForecastMapSettings
-
-    settings = ForecastMapSettings.for_site(Site.objects.get(is_default_site=True))
-    if not settings.periods:
-        logger.info("Forecast map: no daily period set (Settings > Forecast map), nothing to draw.")
-        return []
-    today = today or timezone.localdate()
-    stored = []
-    for offset in range(settings.days_ahead + 1):
-        day = today + timedelta(days=offset)
-        for period in settings.periods:
-            for preset in DAILY_PRESETS:
-                name = write_snapshot(day, datetime.strptime(period, "%H:%M").time(), preset)
-                if name:
-                    stored.append(name)
-    logger.info("Forecast map: %d map(s) drawn: %s", len(stored), ", ".join(stored) or "-")
-    return stored

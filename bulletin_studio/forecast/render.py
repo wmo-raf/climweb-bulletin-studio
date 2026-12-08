@@ -149,6 +149,8 @@ def period_of(fc):
 
 
 def fr_date(iso):
+    """The date as the design script writes it (no Django there to format it); the
+    site passes its own, in the admin's language (`build_svg`'s `date_text`)."""
     y, m, d = (int(v) for v in iso.split("-"))
     return f"{d} {FR_MONTHS[m - 1]} {y}"
 
@@ -159,17 +161,26 @@ def esc(s):
 
 # --- rendering --------------------------------------------------------------
 
-def build_svg(fc, admin0, levels, preset, st, icon=None):
-    """The map as an SVG string.
+@dataclasses.dataclass
+class Base:
+    """Everything of a map that does not depend on the forecast: the canvas, the
+    projection and the boundaries as SVG paths. Simplifying the boundaries is the slow
+    part of a render, and it is the same for every map of a site: a caller drawing
+    several maps builds this once (`base_layer`) and passes it to `build_svg`."""
+    width: float
+    height: float
+    scale: float
+    margin: float
+    chrome: str
+    density: int
+    colors: dict
+    country: str
+    project: object  # lon, lat -> x, y
+    land: str  # the country, its admin levels and its outline
 
-    fc       one forecast FeatureCollection (one date, one period)
-    admin0   the country's boundary row (`feature`, `name_0`)
-    levels   per admin level below the country, a list of GeoJSON geometries
-    preset   an entry of PRESETS
-    st       Settings
-    icon     condition symbol -> image href (a data: URI for a self-contained SVG),
-             or None to draw no icon
-    """
+
+def base_layer(admin0, levels, preset, st):
+    """The Base of a map: `admin0`, `levels`, `preset` and `st` as `build_svg` takes them."""
     C = {**THEMES[st.theme], **st.colors}
     W, Hfix = preset["width"], preset["height"]
     chrome, density = preset["chrome"], DENSITY[st.density or preset["density"]]
@@ -193,7 +204,38 @@ def build_svg(fc, admin0, levels, preset, st, icon=None):
                                       map_w - 2 * inset, map_h - 2 * inset))
     tol = 1.2 / ppd  # ~1 px: finer would be invisible, coarser would show
 
-    tokens = dict(pays=admin0["name_0"], date=fr_date(fc["date"]), creneau=period_of(fc))
+    outline = simplified_path(country, tol, proj)
+    land = [f'<path d="{outline}" fill="{C["land"]}" fill-rule="evenodd"/>']
+    for lvl_geoms in levels:
+        for geom in lvl_geoms:
+            land.append(f'<path d="{simplified_path(geom, tol, proj)}" fill="none" '
+                        f'stroke="{C["prov"]}" stroke-width="{1.2 * s:.2f}"/>')
+    land.append(f'<path d="{outline}" fill="none" fill-rule="evenodd" '
+                f'stroke="{C["land_edge"]}" stroke-width="{2.2 * s:.2f}" stroke-linejoin="round"/>')
+    return Base(width=W, height=H, scale=s, margin=margin, chrome=chrome, density=density,
+                colors=C, country=admin0["name_0"], project=proj, land="\n".join(land))
+
+
+def build_svg(fc, admin0, levels, preset, st, icon=None, base=None, date_text=None):
+    """The map as an SVG string.
+
+    fc       one forecast FeatureCollection (one date, one period)
+    admin0   the country's boundary row (`feature`, `name_0`)
+    levels   per admin level below the country, a list of GeoJSON geometries
+    preset   an entry of PRESETS
+    st       Settings
+    icon     condition symbol -> image href (a data: URI for a self-contained SVG),
+             or None to draw no icon
+    base     the Base of these admin0, levels, preset and st, if the caller keeps
+             one; admin0 and levels are not read then
+    date_text the forecast's date as the map writes it, in the reader's language;
+             None: in French (`fr_date`)
+    """
+    base = base or base_layer(admin0, levels, preset, st)
+    C, W, H, s, margin = base.colors, base.width, base.height, base.scale, base.margin
+    chrome, density, proj = base.chrome, base.density, base.project
+
+    tokens = dict(pays=base.country, date=date_text or fr_date(fc["date"]), creneau=period_of(fc))
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
          f'width="{W:.0f}" height="{H:.0f}" viewBox="0 0 {W:.0f} {H:.0f}">',
          f'<rect width="100%" height="100%" fill="{C["bg"]}"/>']
@@ -214,13 +256,7 @@ def build_svg(fc, admin0, levels, preset, st, icon=None):
         text(W - margin, 46 * s, tokens["creneau"], 22, C["sub"], 400, "end")
 
     # --- country and admin levels
-    o.append(f'<path d="{simplified_path(country, tol, proj)}" fill="{C["land"]}" fill-rule="evenodd"/>')
-    for lvl_geoms in levels:
-        for geom in lvl_geoms:
-            o.append(f'<path d="{simplified_path(geom, tol, proj)}" fill="none" '
-                     f'stroke="{C["prov"]}" stroke-width="{1.2 * s:.2f}"/>')
-    o.append(f'<path d="{simplified_path(country, tol, proj)}" fill="none" fill-rule="evenodd" '
-             f'stroke="{C["land_edge"]}" stroke-width="{2.2 * s:.2f}" stroke-linejoin="round"/>')
+    o.append(base.land)
 
     # --- cities
     for feat in fc["features"]:

@@ -193,9 +193,9 @@ All under `/<admin path>/bulletin-studio/`, staff-only, CSRF-protected (send `X-
 | `GET` | `api/images/` | browse the ClimWeb image library (`?q=` filters on title) |
 | `GET` | `api/map-config/` | where geomanager serves its layers, admin boundary tiles, country bounds |
 | `POST` | `api/images/` | upload an image into that library (`purpose=flash`: a flash's capture, in its own collection) |
-| `GET` | `api/forecast/` | the forecast maps drawn from `?date=` (today by default), and the periods they cover |
-| `POST` | `api/forecast/` | promote one (`{date, period}`) into the image library, frozen |
-| `GET` | `api/forecast/cities/` | the published forecast of `?date=&period=` city by city, and every city |
+| `GET` | `api/forecast/` | the site's day, forecastmanager's hours and weather conditions |
+| `POST` | `api/forecast/` | draw the forecast map of `{date, label, rows}` (corrections included): a preview, or with `promote` an image of the library, frozen |
+| `GET` | `api/forecast/cities/` | the published forecast of `?date=` at the hour nearest to `&period=`, city by city, and every city |
 | `GET` | `api/settings/` | the studio's settings, the whole site's (a JSON object the studio completes) |
 | `PUT` | `api/settings/` | replace them — superusers, and the groups given "Can change Bulletin Studio settings" |
 | `GET` | `api/bulletins/` | every template and publication, metadata only: template, publication and preparation times, a template's issue count and next automatic draft |
@@ -213,7 +213,7 @@ issue" (or "New flash") asks the server for the issue of the current period at o
 studio's "New publication" for the one of a period (the current one, the next, or the one
 of another day): a draft whose "Effective from" and
 "Effective until" are that period's, titled "{template} — {period}" in the admin's
-language, its forecast maps frozen. Its html is rendered by the studio when it is
+language, its forecast frozen and its forecast maps drawn. Its html is rendered by the studio when it is
 published — until then, neither the studio nor Wagtail's own publish actions will put it
 online.
 
@@ -239,19 +239,24 @@ a 4000px photo never reaches the page. The document keeps that url plus the imag
 library endpoint lets an editor reuse an image that is already on the site — the agency
 logo, typically.
 
-Forecast maps (the "City forecast (Map)" block; meteorological sites only, with
-forecastmanager) are redrawn after each forecast pull, so a bulletin never points at
-them: `POST api/forecast/` copies the current map into the library, in a "Forecast maps"
-collection, and hands back its rendition like any image. Promoting the same map twice
-returns the same image; the library picker leaves that collection to searches.
+A forecast (meteorological sites only, with forecastmanager) comes two ways: a map of
+the country (the "City forecast (Map)" block), drawn by the server, and a grid of cities
+(the "City forecast (Table)" block) — each city's weather icon, max/min temperatures and
+wind (an arrow, the compass point, the speed), in one to three columns, for all cities or
+a chosen list in a chosen order, html that reflows on a phone, follows the editor's
+language and prints. Both show the document's forecast, set in the editor's Settings tab:
+the template picks one of forecastmanager's hours (14:00) and names it for its readers
+("Afternoon"). Each issue freezes the forecast of that hour for its own date (the nearest
+published hour, when a provider has none at 14:00 that day), so a published bulletin
+keeps showing it; "Update" appears when the office has republished since.
 
-The same forecast also comes as a grid of cities (the "City forecast (Table)" block):
-each city's weather icon, max/min temperatures and wind (an arrow, the compass point,
-the speed), in one to three columns, for all cities or a chosen list in a chosen order.
-It is html, not an image: it reflows on a phone, follows the editor's language and
-prints. An issue copies the forecast's values into its document, so a published
-bulletin keeps showing the forecast of its own date; "Update" appears when the office's
-forecast has changed since.
+In that tab, an issue lists its cities and their weather condition: the forecaster
+corrects them from the site's conditions — 14:00 is not "the afternoon", a trend is.
+The grid follows at once; the map is redrawn on "Update the map", and always before
+publishing. The office's condition stays noted, to put it back. Corrections belong to
+the bulletin: forecastmanager and the site's forecast pages keep the office's values.
+Maps go into the library, in a "Forecast maps" collection (the same map drawn twice
+gives the same image), which the library picker leaves to searches.
 
 A shared link (WhatsApp, Facebook, X…) shows the page's image: ClimWeb's own og:image,
 its `search_image`, which the studio sets on each save — a bulletin's first image or

@@ -3,11 +3,11 @@ by the draft task (`create_drafts`, every quarter of an hour).
 
 The issue is a draft covering one period of the template's cadence (`periods`): its
 `date` and `valid_until` are that period's, its title names it, its `doc` is the
-template's with the forecast and city forecast blocks frozen from the period's first
-day, and its `html` is empty: only the studio
-renders html, and it does when someone publishes (the publish guard in `wagtail_hooks`
-keeps an unrendered issue offline). So the only parts of the block schema Python knows
-are these two blocks' data, and how columns nest blocks - nothing about layout.
+template's with the forecast frozen from the period's first day, and its `html` is
+empty: only the studio renders html, and it does when someone publishes (the publish
+guard in `wagtail_hooks` keeps an unrendered issue offline). So the only parts of the
+document Python knows are the forecast (`doc.forecast`, and the forecast map and city
+forecast blocks reading it), and how columns nest blocks - nothing about layout.
 """
 import copy
 import logging
@@ -35,85 +35,86 @@ def walk(blocks):
                 yield from walk(column)
 
 
-def daily_periods():
-    """The periods the office set as the forecast of the day ("06:00"...)."""
-    from wagtail.models import Site
+FORECAST_BLOCKS = ("forecast", "cities")
+# what the blocks held of the forecast before it moved to `doc.forecast`
+LEGACY_KEYS = {"forecast": ("period", "date", "version", "periodLabel"),
+               "cities": ("period", "date", "periodLabel", "units", "rows", "version")}
+# what an issue keeps of the forecast of a day: `cities.table`
+DAY_KEYS = ("date", "period", "periodLabel", "units", "rows", "version")
 
-    from .forecast.models import ForecastMapSettings
 
-    return ForecastMapSettings.for_site(Site.objects.get(is_default_site=True)).periods
+def day_offset(block):
+    try:
+        return max(0, int(block.get("dayOffset") or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
-def recipe(block, day, periods):
-    """(period time, target date) of a forecast or city forecast block: its period,
-    the office's first by default, on `day + dayOffset`. None if unreadable.
-    The period becomes explicit in the block, even while its forecast is missing."""
-    period = block.get("period") or (periods[0] if periods else None)
+def signature(day, label):
+    """What a map was drawn from: the office's forecast (its version), the name of the
+    hour, the forecaster's corrections. The studio offers to redraw a map whose
+    signature is no longer its forecast's - the same string in `forecast.ts`."""
+    corrected = sorted(f"{row.get('slug')}={row.get('symbol') or ''}"
+                       for row in day.get("rows") or [] if isinstance(row, dict) and row.get("office"))
+    return f"{day.get('version')}|{label}|{','.join(corrected)}"
+
+
+def freeze_forecast(doc, day, user=None):
+    """Freeze into `doc` the forecast of the template's hour (`doc.forecast.period`) for
+    each day its blocks show (`day + dayOffset`): `doc.forecast.days`, which the city
+    forecast blocks lay out, and from which each forecast block's map is drawn and
+    promoted into the library. A day with nothing published yet stays out: the studio
+    fills it when the issue is opened, if it has come since."""
+    blocks = [b for b in walk(doc.get("blocks")) if b.get("type") in FORECAST_BLOCKS]
+    stored = doc.get("forecast") if isinstance(doc.get("forecast"), dict) else {}
+    # a template made before the hour was the document's: its blocks' first
+    period = stored.get("period") or next(
+        (b["period"] for b in blocks if isinstance(b.get("period"), str)), None)
+    label = stored.get("label") if isinstance(stored.get("label"), str) else ""
+    for block in blocks:
+        for key in LEGACY_KEYS[block["type"]]:
+            block.pop(key, None)
+        if block["type"] == "forecast":
+            # whatever a template carries, an issue only shows the map of its own date
+            block.update(src=None, imageId=None, drawn=None)
+    if not blocks:
+        return
+    days = {}
+    doc["forecast"] = {"period": period, "label": label, "days": days}
+    if not apps.is_installed("forecastmanager"):
+        return
     try:
         period_time = datetime.strptime(period, "%H:%M").time()
-        target = day + timedelta(days=int(block.get("dayOffset") or 0))
-    except (TypeError, ValueError):
-        return None
-    block["period"] = period
-    return period_time, target
-
-
-def freeze_forecasts(blocks, day, user=None):
-    """Fill each forecast block with the map of `day + dayOffset`, promoted into the
-    library. A block whose map is not drawn yet stays empty: the studio fills it when
-    the issue is opened, if the map has come since."""
-    forecast_blocks = [b for b in walk(blocks) if b.get("type") == "forecast"]
-    for block in forecast_blocks:
-        # whatever a template carries, an issue only shows the map of its own date
-        block.update(date=None, src=None, imageId=None, version=None, periodLabel="")
-    if not forecast_blocks or not apps.is_installed("forecastmanager"):
+    except (TypeError, ValueError):  # no hour chosen yet
         return
 
-    from .forecast import library
+    from .forecast import cities, library
     from .views import IMAGE_RENDITION
 
-    periods = daily_periods()
-    for block in forecast_blocks:
-        preset = block.get("preset") or library.DAILY_PRESETS[0]
-        if preset not in library.DAILY_PRESETS:  # also keeps it out of the file path
-            continue
-        slot = recipe(block, day, periods)
-        if slot is None:
-            continue
-        period_time, target = slot
-        promoted = library.promote(target, period_time, preset, user=user)
-        if promoted is None:
-            continue
-        image, details = promoted
-        block.update(period=details["period"], date=details["date"], version=details["version"],
-                     periodLabel=details["periodLabel"], imageId=image.pk,
-                     src=image.get_rendition(IMAGE_RENDITION).url)
-
-
-# what a city forecast block holds of the forecast it shows
-CITY_TABLE = ("date", "periodLabel", "units", "rows", "version")
-
-
-def freeze_city_forecasts(blocks, day):
-    """Fill each city forecast block with the forecast of `day + dayOffset`, its rows
-    copied into the document. Nothing published for that slot yet: the block stays
-    empty, and the studio fills it when the issue is opened, if it has come since. The
-    choice of cities and their order stay as the template has them: the rows are
-    every city's, the studio picks among them when it renders."""
-    city_blocks = [b for b in walk(blocks) if b.get("type") == "cities"]
-    for block in city_blocks:
-        block.update(date=None, periodLabel="", units=None, rows=None, version=None)
-    if not city_blocks or not apps.is_installed("forecastmanager"):
-        return
-
-    from .forecast import cities
-
-    periods = daily_periods()
-    for block in city_blocks:
-        slot = recipe(block, day, periods)
-        found = slot and cities.table(slot[1], slot[0])
+    for offset in sorted({day_offset(b) for b in blocks}):
+        found = cities.table(day + timedelta(days=offset), period_time)
         if found:
-            block.update({key: found[key] for key in CITY_TABLE})
+            days[str(offset)] = {key: found[key] for key in DAY_KEYS}
+    drawn = {}  # one map per day and preset, whatever the blocks showing it
+    for block in blocks:
+        found = days.get(str(day_offset(block)))
+        preset = block.get("preset") or library.PRESETS[0]
+        if block["type"] != "forecast" or not found or preset not in library.PRESETS:
+            continue
+        shown = label.strip() or found["periodLabel"]
+        key = (found["date"], preset)
+        if key not in drawn:
+            target = datetime.strptime(found["date"], "%Y-%m-%d").date()
+            try:
+                drawn[key] = library.promote(library.draw(target, shown, found["rows"], preset),
+                                             target, shown, user=user)
+            except ValueError:  # no country boundary: the studio says so on opening
+                logger.warning("Forecast map: could not draw the map of %s", found["date"], exc_info=True)
+                drawn[key] = None
+        image = drawn[key]
+        if image:
+            block.update(src=image.get_rendition(IMAGE_RENDITION).url, imageId=image.pk,
+                         drawn=signature(found, shown))
 
 
 def issue_title(title, cadence, start, end=None):
@@ -142,8 +143,7 @@ def create_issue(template, day=None, user=None, prepared=False):
         template.cadence, day or timezone.localdate(timezone=timezone.get_default_timezone()))
     cadence, kind, template = template.cadence, template.kind, template.get_latest_revision_as_object()
     doc = copy.deepcopy(template.doc) if isinstance(template.doc, dict) else {}
-    freeze_forecasts(doc.get("blocks"), start, user=user)
-    freeze_city_forecasts(doc.get("blocks"), start)
+    freeze_forecast(doc, start, user=user)
 
     parent = template.get_parent()
     # live=False must be set *before* add_child, or Wagtail publishes the page.

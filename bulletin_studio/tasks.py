@@ -10,15 +10,6 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
-# Singleton: hooks can fire it several times in a row (a pull, then a forecaster's
-# form); a render already queued or running covers them, as it redraws everything.
-@shared_task(base=Singleton, lock_expiry=600, name="bulletin_studio.render_daily_forecast_maps")
-def render_daily_forecast_maps():
-    from .forecast.snapshots import render_daily
-
-    return render_daily()
-
-
 # "daily": the name predates the dekadal and monthly cadences, and stays - beat's
 # DatabaseScheduler keeps the rows of renamed tasks. It prepares the drafts of all three.
 @shared_task(base=Singleton, lock_expiry=600, name="bulletin_studio.create_daily_drafts")

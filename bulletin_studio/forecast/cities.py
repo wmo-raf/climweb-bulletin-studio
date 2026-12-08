@@ -2,11 +2,12 @@
 block: a grid of cities with their icon, temperatures and wind, which the editor lays
 out as HTML - text on the page, where the forecast map is an image.
 
-An issue copies the rows into its document, as the map block freezes its image: the
-forecast of 5 October stays that of 5 October, once forecastmanager has purged it or a
-later pull has changed it. The values are forecastmanager's as stored, never
-recomputed; a parameter the office does not publish is left empty, and the block
-leaves out what no city has.
+An issue copies the rows into its document (`doc.forecast.days`), and its city grid and
+forecast map both show them: the forecast of 5 October stays that of 5 October, once
+forecastmanager has purged it or a later pull has changed it. The values are
+forecastmanager's as stored, never recomputed; a parameter the office does not publish
+is left empty, and the grid leaves out what no city has. Only the forecaster changes
+them, in the studio: a city's condition, picked among the site's (`conditions`).
 
 Import this module lazily, like `snapshots`: it needs forecastmanager.
 """
@@ -17,8 +18,8 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from forecastmanager.constants import WEATHER_PARAMETERS_AS_DICT
-from forecastmanager.forecast_settings import ForecastDataParameters
-from forecastmanager.models import City
+from forecastmanager.forecast_settings import ForecastDataParameters, WeatherCondition
+from forecastmanager.models import City, CityForecast, Forecast
 
 from .snapshots import forecast_collection
 
@@ -61,23 +62,44 @@ def _number(value):
     return value if isinstance(value, (int, float)) and math.isfinite(value) else None
 
 
+def _minutes(t):
+    return t.hour * 60 + t.minute
+
+
+def nearest_hour(day, period_time):
+    """The hour of `day` with a published forecast nearest to `period_time` - the
+    earlier of two as near - or None when nothing is published that day. A provider
+    is hourly for today only, then every 3 hours, then every 6: a template set on
+    14:00 reads 15:00 the day after tomorrow."""
+    hours = set(CityForecast.objects
+                .filter(parent__forecast_date=day, parent__status=Forecast.STATUS_PUBLISHED)
+                .values_list("parent__effective_period__forecast_effective_time", flat=True))
+    hours.discard(None)
+    target = _minutes(period_time)
+    return min(hours, key=lambda h: (abs(_minutes(h) - target), _minutes(h)), default=None)
+
+
 def table(day, period_time):
-    """The published forecast of that slot as the block freezes it, or None when
-    nothing is published for it. `version` changes with any value: the studio offers
-    to update an issue whose rows differ from the forecast's current ones."""
-    fc = forecast_collection(day, period_time)
+    """The published forecast of the hour of `day` nearest to `period_time`, as an issue
+    freezes it, or None when nothing is published that day. `period` is the hour read.
+    `version` changes with any value: the studio offers to update an issue whose rows
+    differ from the forecast's current ones."""
+    hour = nearest_hour(day, period_time)
+    fc = None if hour is None else forecast_collection(day, hour)
     if fc is None:
         return None
     rows = [{
         "slug": f["properties"]["city_slug"],
         "name": f["properties"]["city"],
+        # what the map draws, and what a forecaster's correction changes
+        "symbol": f["properties"]["condition"],
         "icon": icon_url(f["properties"]["condition"]),
         "condition": f["properties"]["condition_label"] or "",
         **{key: _number(f["properties"].get(parameter)) for key, parameter in FIELDS.items()},
     } for f in fc["features"]]
     data = {
         "date": day.isoformat(),
-        "period": f"{period_time:%H:%M}",
+        "period": f"{hour:%H:%M}",
         "periodLabel": fc["features"][0]["properties"]["effective_period_label"],
         "units": units(),
         "rows": rows,
@@ -89,3 +111,11 @@ def all_cities():
     """Every city, for the block's choice of cities - including those with nothing
     published for the slot at hand."""
     return [{"slug": slug, "name": name} for slug, name in City.objects.values_list("slug", "name")]
+
+
+def conditions():
+    """The site's weather conditions, forecastmanager's list in its order: those the
+    studio offers to correct a city's with."""
+    return [{"symbol": symbol, "label": label, "icon": icon_url(symbol)}
+            for symbol, label in WeatherCondition.objects.order_by("sort_order", "pk")
+            .values_list("symbol", "label")]
