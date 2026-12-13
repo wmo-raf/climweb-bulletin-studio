@@ -58,28 +58,36 @@ def register_bulletin_studio_menu_item():
                     icon_name="doc-full", order=200)
 
 
-def _unrendered(page):
-    """An issue whose html the studio never rendered - one the server prepared. Its
-    public page would be blank: it goes online from the studio, which renders it."""
-    if not (isinstance(page, Page) and issubclass(page.specific_class or Page, BulletinPage)):
-        return False  # every page publication passes here: no query for the others
-    page = page.specific
-    return not page.is_template and not page.get_latest_revision_as_object().html.strip()
-
-
 UNRENDERED = _("This bulletin has not been composed yet: open it in Bulletin Studio to "
                "review and publish it.")
+TEMPLATE = _("A template is not published: it is the starting point of its issues, "
+             "which Bulletin Studio publishes.")
+
+
+def _refused(page):
+    """Why `page` may not go online, or None. A template, which would be listed among
+    its product's items and lead to a 404 (`BulletinPage.serve`). An issue whose html
+    the studio never rendered - one the server prepared: its public page would be blank.
+    It goes online from the studio, which renders it."""
+    if not (isinstance(page, Page) and issubclass(page.specific_class or Page, BulletinPage)):
+        return None  # every page publication passes here: no query for the others
+    page = page.specific
+    if page.is_template:
+        return TEMPLATE
+    if not page.get_latest_revision_as_object().html.strip():
+        return UNRENDERED
+    return None
 
 
 @hooks.register("before_publish_page")
-def keep_unrendered_bulletin_offline(request, page):
-    if _unrendered(page):
-        messages.error(request, UNRENDERED)
+def keep_unpublishable_bulletin_offline(request, page):
+    if reason := _refused(page):
+        messages.error(request, reason)
         return redirect("wagtailadmin_pages:edit", page.pk)
 
 
 @hooks.register("before_bulk_action")
-def keep_unrendered_bulletins_offline(request, action_type, objects, action_class_instance):
-    if action_type == "publish" and any(_unrendered(obj) for obj in objects):
-        messages.error(request, UNRENDERED)
+def keep_unpublishable_bulletins_offline(request, action_type, objects, action_class_instance):
+    if action_type == "publish" and (reason := next(filter(None, map(_refused, objects)), None)):
+        messages.error(request, reason)
         return redirect(getattr(action_class_instance, "next_url", None) or "wagtailadmin_explore_root")

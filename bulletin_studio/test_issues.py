@@ -24,12 +24,13 @@ from wagtail.models import Page, Revision
 from wagtail.users.models import UserProfile
 
 from climweb.base.models.snippets import Product, ServiceCategory
-from climweb.pages.products.models import ProductIndexPage, ProductPage
+from climweb.pages.products.models import ProductIndexPage, ProductItemPage, ProductPage
 from climweb.pages.services.models import ServiceIndexPage, ServicePage
 
 from .issues import create_drafts, issue_title
 from .models import BulletinPage
 from .tests import PNG
+from .wagtail_hooks import TEMPLATE
 
 DAY = date(2026, 10, 5)
 
@@ -133,6 +134,48 @@ class IssueTests(IssueTestCase):
         self.assertFalse([r for fn in hooks.get_hooks("before_publish_page") if (r := fn(request, page.specific))])
         self.assertEqual(self.client.post(publish).status_code, 200)
         self.assertTrue(BulletinPage.objects.get(pk=issue["id"]).live)
+
+
+class ListingTests(IssueTestCase):
+    """A published issue is one of its product's items: ClimWeb's product page lists it
+    among the others, with an image and a line of text as they have."""
+
+    def admin_request(self):
+        request = RequestFactory().post("/")
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        return request
+
+    def test_listed_among_the_classic_items(self):
+        image = get_image_model().objects.create(
+            title="map", file=SimpleUploadedFile("map.png", PNG, content_type="image/png"))
+        issue = self.new_issue({"date": "2026-10-05"}).json()
+        self.client.put(reverse("bulletin_studio:bulletin", args=[issue["id"]]), json.dumps({
+            "title": issue["title"], "doc": issue["doc"], "isTemplate": False, "shareImage": image.pk,
+            "html": '<div class="bs-header"><h1>Daily</h1></div><p class="bs-p">Sunny all day</p>',
+        }), content_type="application/json")
+        product = ProductPage.objects.get(pk=self.template["parent"])
+        classic = ProductItemPage(title="Seasonal outlook", date=date(2026, 10, 6), products=[])
+        product.add_child(instance=classic)
+        self.assertEqual(list(product.all_products), [classic.specific], "neither the template nor a draft")
+
+        self.client.post(reverse("bulletin_studio:publish", args=[issue["id"]]))
+        product = ProductPage.objects.get(pk=product.pk)  # all_products is cached
+        self.assertEqual([p.pk for p in product.all_products], [classic.pk, issue["id"]], "newest first")
+        item = product.all_products[1]
+        self.assertEqual((item.products_listing_image, item.listing_summary), (image, "Sunny all day"))
+        self.assertEqual(item.get_meta_description(), "Sunny all day", "a shared link's text too")
+
+    def test_a_template_is_never_published(self):
+        page = Page.objects.get(pk=self.template["id"])  # a plain Page, as the explorer lists them
+        request = self.admin_request()
+        [refused] = [r for fn in hooks.get_hooks("before_publish_page") if (r := fn(request, page.specific))]
+        self.assertEqual(refused.status_code, 302)
+        bulk = SimpleNamespace(next_url="/admin/pages/")
+        [refused] = [r for fn in hooks.get_hooks("before_bulk_action")
+                     if (r := fn(request, "publish", [page], bulk))]
+        self.assertEqual(refused.url, "/admin/pages/")
+        self.assertEqual([str(m) for m in request._messages], [str(TEMPLATE)] * 2)
 
 
 class FlashTests(IssueTestCase):

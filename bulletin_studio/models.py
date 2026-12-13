@@ -10,6 +10,7 @@ public page serves, so there is no Python renderer to keep in sync with the JS.
 """
 from django.db import models
 from django.http import Http404
+from django.utils.functional import cached_property
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.forms import WagtailAdminPageForm
@@ -18,6 +19,7 @@ from wagtail.contrib.settings.models import BaseGenericSetting
 from climweb.pages.products.models import ProductItemPage
 
 from . import periods
+from .public import split_header, summary
 
 # What the studio composes: a bulletin (a document, printed as a PDF) or a media flash
 # (one square image for social networks, and its post text).
@@ -92,8 +94,21 @@ class BulletinPage(ProductItemPage):
             parent = parent or self.get_parent()
             self.slug = unique_child_slug(parent, slugify(self.title), exclude_pk=self.pk)
 
+    # ClimWeb's list of a product's items (its ProductPage) shows each with an image and
+    # a line of text, both read from `products`, its StreamField, which a bulletin leaves
+    # empty: without these it is listed with the placeholder and no text.
+    @property
+    def products_listing_image(self):
+        # the image of a shared link, which the studio picks: a bulletin's first image or
+        # forecast map, a flash's capture
+        return self.search_image
+
+    @cached_property
+    def listing_summary(self):
+        # also ClimWeb's og:description, when the page has no search description
+        return summary(self.html)
+
     def get_context(self, request, *args, **kwargs):
-        from .public import split_header
         from .views import _letterhead, map_settings
 
         context = super().get_context(request, *args, **kwargs)

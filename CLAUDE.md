@@ -240,6 +240,17 @@ product's image. The studio sets it on every save (`shareImage`, an image id, in
 revision like the html, so it changes when the page is published): a bulletin's first
 image or forecast map in reading order, a flash's capture.
 
+A published issue is one of its product's items: ClimWeb's product page lists its live
+children (`BaseProductPage.all_products`, newest `date` first, year/month filters) and
+the Services and Products sections lead only to that page, never to an item. Each item
+shows an image and a line of text, read from ClimWeb's `products` StreamField, which a
+bulletin leaves empty: `BulletinPage` gives `products_listing_image` (its `search_image`)
+and `listing_summary` (`public.summary`: the first paragraphs and list items after the
+header, else its subtitle, cut at 160 characters as ClimWeb cuts the others' — also its
+og:description). A bulletin with maps only has no image: the product page's "Default
+Listing Thumbnail", else ClimWeb's placeholder. A template never goes online
+(`before_publish_page`, `before_bulk_action`): it would be listed, and lead to a 404.
+
 Social media flashes (`kind = "flash"`, set when the template is made, copied to its
 issues; "Social media flash", "Social media multimedia" in the UI, after the WMO review):
 one square image for social networks and the text of its post — a bulletin of another
