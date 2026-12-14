@@ -113,7 +113,8 @@ first revision (the studio and `create_issue` save one as they make it).
 The studio's Settings section (`#/settings`, `SettingsPage.vue`) holds the site's own
 settings, the same for every bulletin and flash (a flash's identity is its template's).
 Two kinds: defaults, which a block takes when it is added (the basemap of maps and
-animations; blocks already placed keep theirs), then a section per kind of block for how
+animations; the main colour, a header's background in a bulletin's starting layouts and
+in a header added; blocks already placed keep theirs), then a section per kind of block for how
 it shows (the colours of the city forecasts' maximum and minimum temperatures), which
 rendering follows. Those colours are written into the html (`--bs-tmax`/`--bs-tmin` on
 `.bs-cities`, read by content.css), so a published page keeps those of its publication
@@ -125,6 +126,17 @@ migration. The studio reads them at startup (`data-settings`) and saves them thr
 `api/settings/`, edited on a copy that "Save" sends: they apply to everyone. Changing them
 takes `change_studiosettings` — superusers, and the groups an administrator gives it to in
 Wagtail's group editor (`register_permissions`); the others read them.
+
+The main colour is picked as in the header, from swatches: the palette of the "Bulletin
+Studio header colour palette proposal" (Dec 2026, from the survey of the 30 reachable
+ClimWeb sites, `colors.PALETTE`) — thirteen colours in three families (blues, teals and
+greens, warm and neutrals; each a dark one then a light one), no background, and a custom
+one, with a warning when the header's text (white or dark by its rule, `headerContrast`)
+falls under 4.5:1. Its default is the old header green (`HEADER_BG`), not in the palette:
+a site that chose nothing sees nothing change. A flash's header never takes "no
+background" (`settings.headerBg`), and its starters keep their own dark colours. The
+header's own swatches, and its text colours, are the old ones still: the proposal's tinted
+text and "site colour" swatch are not done.
 
 A template is recognised by its product's image (`productImage`): the product page's
 `introduction_image`, the thumbnail ClimWeb's product menu shows, as a square rendition. The
