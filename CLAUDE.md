@@ -562,6 +562,15 @@ break:
 - `makemigrations` on the dev stack runs against ClimWeb main: a new migration that
   references a ClimWeb model depends on main's latest migration of that app, which no
   release has yet. Re-point it at a released one (`products/0033` for 1.2.2).
+- ClimWeb 1.3.0 shipped without the app (#887, reverted on main after it). A site
+  upgraded from 1.2.3 keeps bulletin pages whose model is gone, and Wagtail's explorer
+  fails on their product page. `scripts/remove_orphan_bulletins.py` (ClimWeb's shell, no
+  package needed, dry run by default) deletes them and what Django's delete cannot reach
+  without the model: the app's rows, and every generic foreign key on its content type.
+  `scripts/restore_product_items.py` turns those 0.1.0a1's "Add child page" made (empty
+  `doc`: product items in all but type) back into product items, and maps their blocks'
+  `product_type`: ClimWeb's `ProductItemPageForm` sets its choices by mutating the
+  shared block definition, so the Bulletin form offered another product's item types.
 - `install_requires` floors stay loose (`django>=4.2`, `wagtail>=6.3`): ClimWeb pins
   both, and a floor above its pin makes pip upgrade them inside ClimWeb's venv.
 - Check a release against the released image (`ghcr.io/wmo-raf/climweb:vX`, production

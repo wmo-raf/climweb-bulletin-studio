@@ -136,7 +136,13 @@ creates product pages itself.
 - **Languages.** The studio UI exists in English, French, Spanish, Portuguese and
   Arabic. Other ClimWeb languages (Amharic, Swahili) fall back to English.
 - **Uninstalling.** Delete the bulletin pages first. Wagtail cannot display pages whose
-  model is no longer installed.
+  model is no longer installed: their product page fails in the explorer (`'NoneType'
+  object has no attribute 'preview_modes'`). That happens on a site upgraded from
+  ClimWeb 1.2.3 to 1.3.0, which shipped without the app. There, either install the app
+  again, or run in ClimWeb's shell (both are dry runs by default; their docstrings say
+  how) `scripts/restore_product_items.py`, which turns the pages made as "Bulletin"
+  through "Add child page" back into product items, and then
+  `scripts/remove_orphan_bulletins.py`, which deletes the ones made in the studio.
 
 ## Layout
 
