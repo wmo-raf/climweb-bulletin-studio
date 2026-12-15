@@ -412,10 +412,11 @@ template's (`cities.nearest_hour`: yr is hourly for today only, then every 3 hou
 6 — 14:00 reads 15:00 the day after tomorrow, and the panel says so): the rows of every
 city, as `cities.table` gives them. The map and the city grid of a day both show those
 rows, so the forecaster corrects a city's condition once, in that panel, among the
-site's `WeatherCondition`s: the grid follows at once (JS), the original stays in the row
-(`office`, "back to the office's"), and "Update" after the office republishes keeps the
-corrections (`refreshed`). Corrections stay in the bulletin, never written back to
-forecastmanager: the site's forecast pages are the office's.
+site's `WeatherCondition`s, each beside its icon (`ConditionPicker.vue`, a listbox
+behaving as a select: a native one lists text only): the grid follows at once (JS), the
+original stays in the row (`office`, "back to the office's"), and "Update" after the
+office republishes keeps the corrections (`refreshed`). Corrections stay in the bulletin,
+never written back to forecastmanager: the site's forecast pages are the office's.
 
 The map is drawn from those rows, not from the database: `POST api/forecast/` takes them
 as the studio shows them ({date, label, rows}), keeps what it can check (a city of the
