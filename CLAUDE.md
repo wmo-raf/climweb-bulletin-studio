@@ -110,6 +110,24 @@ page, fetched in a constant number of queries (`views._Related`): the archive gr
 issue a day per daily template. Wagtail keeps no creation date: `createdAt` is the page's
 first revision (the studio and `create_issue` save one as they make it).
 
+The home (`HomePage.vue`) follows the "Bulletin module: template thumbnails" mock-up (Dec
+2026): the drafts waiting for review, then two cards. Bulletins: the figures, and the
+**covers** of the templates, bulletins then flashes: a click on one makes its issue of the
+current period (the path of "New issue"). Templates: what they are,
+and their covers, which open them. Then what remains to publish and the latest
+publications. A cover is a drawing of a page in miniature (`covers.ts`, `Cover.vue`), a
+template's own setting like its cadence: picked in its editor's Settings tab
+(`CoverSettings.vue`), stored as a name (`cover`, a column of `BulletinPage`, in the list
+endpoint) that Python checks for shape only and never reads. A starter gives the template
+it makes its own (the layouts the generic page); a template without one, or with a name the
+JS no longer draws, takes its cadence's (a bulletin) or the photo (a flash). Or an image
+of its own in place of the drawing, uploaded from that tab or picked in the library
+(`ImageLibrary.vue`, the image block's picker too): `cover_image`, a foreign key to the
+library's image (deleted there, the drawing is back), `coverImage` in the list endpoint
+(its id and a `fill-224x296` rendition, the drawings' page at twice its definition; the
+list prefetches them). The drawing stays chosen under it, and still says a flash's medium
+on the home. Issues copy neither.
+
 The studio's Settings section (`#/settings`, `SettingsPage.vue`) holds the site's own
 settings, the same for every bulletin and flash (a flash's identity is its template's).
 Two kinds: defaults, which a block takes when it is added (the basemap of maps and

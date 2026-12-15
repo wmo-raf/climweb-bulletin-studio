@@ -15,6 +15,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.contrib.settings.models import BaseGenericSetting
+from wagtail.images import get_image_model_string
 
 from climweb.pages.products.models import ProductItemPage
 
@@ -71,6 +72,15 @@ class BulletinPage(ProductItemPage):
     # On the first day of each period at this time (site time, a quarter of an hour), a
     # draft issue is prepared from it - see `issues.create_drafts`. None: never.
     draft_at = models.TimeField(null=True, blank=True, editable=False)
+    # A template only. Its cover: the name of one of the drawings the studio keeps
+    # (`covers.ts`), which the studio's home shows to start an issue from. Python never
+    # reads it; empty, or a name the studio no longer knows, it picks one by kind and
+    # cadence.
+    cover = models.CharField(max_length=32, blank=True, default="", editable=False)
+    # A template only, in place of its drawing: an image of the library, uploaded from the
+    # studio or picked there. Deleted from the library, the template has its drawing back.
+    cover_image = models.ForeignKey(get_image_model_string(), null=True, blank=True, editable=False,
+                                    on_delete=models.SET_NULL, related_name="+")
     # The first day of the last period prepared: a draft deleted by hand stays deleted.
     last_draft = models.DateField(null=True, blank=True, editable=False)
     # An issue only: when the draft task prepared it, for the studio to tell the editors

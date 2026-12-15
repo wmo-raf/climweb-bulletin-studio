@@ -40,6 +40,7 @@ from .models import BULLETIN, FLASH, KINDS, BulletinPage, StudioSettings
 
 MAX_BODY = 5 * 1024 * 1024  # a bulletin is text + image references, not a payload dump
 MAX_SETTINGS = 64 * 1024  # a few choices and colours
+COVER = re.compile(r"[a-z0-9-]{0,32}")  # a template's cover, a name of the studio's
 # Who may change the studio's settings, which every bulletin follows: superusers, and
 # the groups an administrator gives it to (Wagtail's group editor lists it).
 CHANGE_SETTINGS = "bulletin_studio.change_studiosettings"
@@ -58,6 +59,9 @@ LETTERHEAD_RENDITION = "height-240"
 # A product's image (its introduction image, the thumbnail ClimWeb's product menu shows),
 # beside its templates in the studio, in a disc up to 48 px wide.
 PRODUCT_RENDITION = "fill-96x96"
+# A template's image in place of its drawing, on the studio's home: the drawings' page
+# (112 x 148) at twice its definition.
+COVER_RENDITION = "fill-224x296"
 # The photos a bulletin's header can lie on: as wide as the editor's page at twice its
 # definition, more than paper needs. A smaller original would show blurred across it.
 BACKGROUND_RENDITION = "width-1600"
@@ -262,6 +266,10 @@ def _meta(page, parent=None, request=None, related=None):
         "validUntil": _day(page.valid_until),
         "cadence": page.cadence,
         "draftAt": f"{page.draft_at:%H:%M}" if page.draft_at else None,
+        # A template's drawing on the studio's home; empty: the studio picks one
+        "cover": page.cover,
+        # and its image, in place of the drawing: null without one
+        "coverImage": _cover_image(page),
         # A template's: when the task prepares its next issue (site time, as `draftAt`)
         # and the period it covers. Null: it prepares none.
         "nextDraft": related.next_drafts.get(page.pk),
@@ -287,6 +295,15 @@ def _meta(page, parent=None, request=None, related=None):
         # the request caches the sites' root paths, which every page's url needs
         "url": page.get_url(request) if page.live and not page.is_template else None,
     }
+
+
+def _cover_image(page):
+    """A template's image in place of its drawing: its id, and a thumbnail the size of the
+    drawings. Null without one, and when its file is gone: the drawing is back."""
+    if not page.cover_image_id:
+        return None
+    url = _rendition_url(page.cover_image, COVER_RENDITION)
+    return {"id": page.cover_image_id, "url": url} if url else None
 
 
 def _full(page, parent=None, request=None):
@@ -355,6 +372,17 @@ def _read_body(request):
         # wait for the next run, and one after 23:45 would never come.
         body["draft_at"] = draft_at and draft_at.replace(minute=draft_at.minute - draft_at.minute % 15,
                                                          second=0, microsecond=0)
+    if "cover" in data:
+        # the name of one of the studio's drawings, which only the studio knows
+        if not isinstance(data["cover"], str) or not COVER.fullmatch(data["cover"]):
+            raise ValueError("cover must be a name of at most 32 lowercase letters, digits and dashes")
+        body["cover"] = data["cover"]
+    if "coverImage" in data:
+        image_id = data["coverImage"]
+        if image_id is not None and not (
+                type(image_id) is int and get_image_model().objects.filter(pk=image_id).exists()):
+            raise ValueError("coverImage must be the id of an image of the library, or null")
+        body["cover_image_id"] = image_id
 
     # ClimWeb's "Effective from", for a bulletin made without template (`_date_refused`).
     # Absent: unchanged.
@@ -522,7 +550,9 @@ def bulletins(request):
         page.save_revision(user=request.user)
         return JsonResponse(_full(page, parent, request), status=201)
 
-    pages = list(BulletinPage.objects.order_by("-latest_revision_created_at"))
+    # the templates' cover images and their renditions, in two queries for all
+    pages = list(BulletinPage.objects.select_related("cover_image")
+                 .prefetch_related("cover_image__renditions").order_by("-latest_revision_created_at"))
     related = _Related(pages)
     return JsonResponse([_meta(p, request=request, related=related) for p in pages], safe=False)
 

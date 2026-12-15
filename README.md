@@ -234,6 +234,11 @@ once that time has passed, and a forecaster reviews and publishes it. Nothing is
 published automatically: the studio's home lists the drafts waiting for review, and each
 template says when its next one comes.
 
+The studio's home is where a bulletin or a flash starts: each template shows there as its
+cover, a drawing of a page in miniature that the template picks in its editor's Settings
+tab, or an image of its own, uploaded there or picked in the library. A click on one makes
+its issue of the current period.
+
 A publication can also be made without template — a one-off bulletin or flash, started
 from a layout, whose day the author sets. The `html` payload is sanitized on write (`nh3`) — it comes from a browser.
 Publishing and deleting clear ClimWeb's page cache, as Wagtail's own editor does: in

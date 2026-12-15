@@ -252,6 +252,47 @@ class DraftTests(IssueTestCase):
         self.assertEqual(self.put(issue["id"], draftAt="06:00", cadence="monthly").json()["cadence"], "dekadal",
                          "only templates have settings")
 
+    def test_a_template_keeps_the_cover_the_studio_picks(self):
+        pk = self.template["id"]
+        self.assertEqual(self.template["cover"], "", "none yet: the studio picks one by kind and cadence")
+        self.assertEqual(self.put(pk, cover="weekly").json()["cover"], "weekly")
+        self.assertEqual(self.put(pk, cadence="dekadal").json()["cover"], "weekly", "absent: unchanged")
+        listed = next(p for p in self.client.get(reverse("bulletin_studio:bulletins")).json() if p["id"] == pk)
+        self.assertEqual(listed["cover"], "weekly", "the home reads it from the list")
+        for wrong in ("Weekly", "a cover", "x" * 33, 3, None):
+            self.assertEqual(self.put(pk, cover=wrong).status_code, 400, wrong)
+        self.assertEqual(self.put(pk, cover="").json()["cover"], "", "back to the studio's choice")
+
+        made = self.post(reverse("bulletin_studio:bulletins"), {
+            "title": "Radar", "doc": {}, "html": "", "isTemplate": True, "kind": "flash", "cover": "radar",
+            "parent": self.template["parent"]}).json()
+        self.assertEqual(made["cover"], "radar", "a template made from a starter takes its cover")
+        issue = self.new_issue(template=made["id"]).json()
+        self.assertEqual(self.put(issue["id"], cover="rgb").json()["cover"], "", "only templates have a cover")
+
+    def test_a_template_can_take_an_image_in_place_of_its_drawing(self):
+        pk = self.template["id"]
+        listed = lambda: {p["id"]: p for p in self.client.get(reverse("bulletin_studio:bulletins")).json()}  # noqa: E731
+        self.assertIsNone(self.template["coverImage"])
+        image = get_image_model().objects.create(
+            title="Sahel", file=SimpleUploadedFile("sahel.png", PNG, content_type="image/png"))
+        cover = self.put(pk, coverImage=image.pk, cover="weekly").json()
+        self.assertEqual(cover["coverImage"]["id"], image.pk)
+        self.assertRegex(cover["coverImage"]["url"], r"^/media/images/sahel[^/]*\.fill-224x296\.png$")
+        self.assertEqual(cover["cover"], "weekly", "the drawing stays, for when the image goes")
+        self.assertEqual(self.put(pk, cadence="dekadal").json()["coverImage"], cover["coverImage"], "absent: unchanged")
+        self.assertEqual(listed()[pk]["coverImage"], cover["coverImage"], "the home reads it from the list")
+        for wrong in (image.pk + 1000, "1", True, [image.pk]):
+            self.assertEqual(self.put(pk, coverImage=wrong).status_code, 400, wrong)
+        self.assertIsNone(self.put(pk, coverImage=None).json()["coverImage"], "back to the drawing")
+
+        self.put(pk, coverImage=image.pk)
+        issue = self.new_issue({"date": "2026-10-05"}).json()
+        self.assertIsNone(issue["coverImage"], "issues do not copy it")
+        self.assertIsNone(self.put(issue["id"], coverImage=image.pk).json()["coverImage"], "only templates have one")
+        image.delete()
+        self.assertIsNone(self.client.get(reverse("bulletin_studio:bulletin", args=[pk])).json()["coverImage"], "deleted from the library: the drawing is back")
+
     def test_one_draft_a_day_once_its_time_has_come(self):
         at = lambda d, h, m=0: timezone.make_aware(datetime(2026, 10, d, h, m))  # noqa: E731
         BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6))
@@ -482,7 +523,9 @@ class NavigationTests(IssueTestCase):
                 self.assertEqual(self.client.get(url).status_code, 200)
             return len(captured)
 
-        BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6))
+        cover = lambda name: get_image_model().objects.create(  # noqa: E731
+            title=name, file=SimpleUploadedFile(f"{name}.png", PNG, content_type="image/png"))
+        BulletinPage.objects.filter(pk=self.template["id"]).update(draft_at=time(6), cover_image=cover("one"))
         first = self.new_issue({"date": "2026-10-05"}).json()["id"]
         self.put(first)
         self.client.post(reverse("bulletin_studio:publish", args=[first]))
@@ -490,7 +533,7 @@ class NavigationTests(IssueTestCase):
 
         second = self.post(reverse("bulletin_studio:bulletins"), {
             "title": "Monthly", "doc": {}, "html": "", "isTemplate": True, "cadence": "monthly",
-            "draftAt": "08:00", "parent": self.template["parent"]}).json()["id"]
+            "draftAt": "08:00", "parent": self.template["parent"], "coverImage": cover("two").pk}).json()["id"]
         for day in ("2026-10-06", "2026-10-07"):
             self.new_issue({"date": day})
         self.new_issue({"date": "2026-10-01"}, template=second)
