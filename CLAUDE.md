@@ -131,12 +131,20 @@ The main colour is picked as in the header, from swatches: the palette of the "B
 Studio header colour palette proposal" (Dec 2026, from the survey of the 30 reachable
 ClimWeb sites, `colors.PALETTE`) — thirteen colours in three families (blues, teals and
 greens, warm and neutrals; each a dark one then a light one), no background, and a custom
-one, with a warning when the header's text (white or dark by its rule, `headerContrast`)
-falls under 4.5:1. Its default is the old header green (`HEADER_BG`), not in the palette:
-a site that chose nothing sees nothing change. A flash's header never takes "no
-background" (`settings.headerBg`), and its starters keep their own dark colours. The
-header's own swatches, and its text colours, are the old ones still: the proposal's tinted
-text and "site colour" swatch are not done.
+one. Each comes with its text, as the proposal pairs them (`ink` and `sub` in the palette,
+`colors.headerInk`): white and a pale of its hue on a dark one, a dark ink of its hue on a
+light one, ocean blue on the page without background; the Seychelles blue keeps white, as
+the proposal asked, at 2.4:1. The title, first line and badges take the one, the summary
+the other. A colour outside the palette follows the rule: white and a pale of it on a dark
+one, slate on a light one. The editor, the settings' swatches ("Aa") and preview, the
+published html (inline `color` and `--bs-sub` on the header, marked `bs-header-ink`:
+content.css keeps its old opacities for headers published before) and the PDF footer all
+follow it, with a warning when the summary falls under 4.5:1 (`headerContrast`). Its
+default is the old header green (`HEADER_BG`), not in the palette: a site that chose
+nothing sees nothing change. A flash's header never takes "no background"
+(`settings.headerBg`), and its starters keep their own dark colours. The header's own
+swatches are the old ones still; the proposal's "Near-black text" switch and "site colour"
+swatch are not done.
 
 A template is recognised by its product's image (`productImage`): the product page's
 `introduction_image`, the thumbnail ClimWeb's product menu shows, as a square rendition. The
@@ -161,8 +169,8 @@ opening, never in the list. The header stores the image's id and rendition url (
 like an image block: the url survives in the published html, a photo deleted from the
 library breaks it. Not in a flash, whose backdrop is a map or an image already.
 Nor its "transparent" colour (`bg: 'transparent'`, `colors.TRANSPARENT`): a bulletin's
-header without colour writes dark on the page, white with a shadow on its photo, with
-no veil; the PDF footer, which takes the header's colour, is then light grey.
+header without colour writes ocean blue on the page, white with a shadow on its photo,
+with no veil; the PDF footer, which takes the header's colour, is then light grey.
 
 The Python side is deliberately thin: a menu entry, one page model (and two settings),
 one public template, ten JSON endpoints. Anything about blocks, layout or rendering belongs in the JS app:
@@ -194,8 +202,8 @@ one public template, ten JSON endpoints. Anything about blocks, layout or render
 The PDF is the browser printing the studio. Above the bulletin it prints the identity
 ClimWeb's navbar shows, from Settings > Organisation (`views._letterhead`): logo,
 `logo_append` text (else the organisation's name) and country flag. At the bottom of its
-last page, a footer band in the colour of the bulletin's header (white text on a dark
-one, the header's rule): the organisation's name, and under "Contact" one below the other
+last page, a footer band in the colour of the bulletin's header (its text that of the
+header's title): the organisation's name, and under "Contact" one below the other
 the site (the admin's own host, as a flash's foot) and the office's accounts ClimWeb's
 footer lists (`social_media_accounts`), each icon beside its address written out
 (`links.shortUrl`, facebook.com/…): on paper an icon leads nowhere; in the PDF they are
