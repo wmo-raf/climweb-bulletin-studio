@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.0a6 — 2026-12-15
+
+Sixth alpha: a home to start a publication from, the site's main colour, and bulletins
+listed among their product's items. Needs ClimWeb 1.1.7 or later; two migrations (`0009`,
+`0010`). Frontend: bulletin-studio-js `a3b0561`.
+
+- Home: the covers of the templates, bulletins then flashes, a drawing of a page in
+  miniature each. A click on one makes its issue of the current period, as "New issue"
+  does. A template picks its cover in its editor's Settings tab, or an image of its own in
+  place of the drawing, uploaded there or picked in the library.
+- Settings: the main colour, the background of a header in a bulletin's starting layouts
+  and of a header added, picked from the palette proposed after the survey of the ClimWeb
+  sites (thirteen colours, no background, or a custom one). Each colour comes with its
+  text, in the editor, on the public page and in the PDF footer. The default is the old
+  green: nothing changes until a site picks one.
+- Products: a published bulletin shows among its product's items like the others, with
+  an image (that of its shared link) and its first lines. A template can no longer be
+  published: it would be listed there, and lead nowhere.
+- Header: its first line can be hidden, and brought back as it was.
+- Forecast: the forecaster picks a city's condition beside its icon.
+- `scripts/`: for a site upgraded from ClimWeb 1.2.3 to 1.3.0, which shipped without the
+  app, `restore_product_items.py` and `remove_orphan_bulletins.py` repair the pages left
+  behind (README, "Uninstalling"). Run in ClimWeb's shell, dry runs by default.
+
 ## 0.1.0a5 — 2026-12-08
 
 Fifth alpha: forecasts the forecaster corrects, a studio-wide Settings section, animated
